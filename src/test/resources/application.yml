@@ -6,3 +6,9 @@ spring:
   flyway:
     enabled: false
 
+app:
+  question-bank:
+    path: question/N.md
+    required: false
+    import-on-startup: false
+

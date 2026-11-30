@@ -48,4 +48,5 @@ app:
   question-bank:
     path: ${QUESTION_BANK_PATH:question/N.md}
     required: ${QUESTION_BANK_REQUIRED:false}
+    import-on-startup: ${QUESTION_BANK_IMPORT_ON_STARTUP:true}
 

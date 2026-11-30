@@ -7,7 +7,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 @ConfigurationProperties("app.question-bank")
 public record QuestionBankProperties(
         Path path,
-        boolean required
+        boolean required,
+        boolean importOnStartup
 ) {
 }
 
