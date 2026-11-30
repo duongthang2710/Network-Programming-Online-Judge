@@ -53,8 +53,17 @@ docker compose -f compose.yml -f compose.network.yml up --build
 - TCP Character tại cổng `2208`, đại diện kiểm thử: Q1532.
 - UDP Data tại cổng `2207`, đại diện kiểm thử: Q1612.
 - UDP String tại cổng `2208`, đại diện kiểm thử: Q1621.
+- TCP/UDP Object tại cổng `2209`, contract `TCP.Product` và `UDP.Employee` có allow-list.
+- TCP GZIP tại cổng `2210`, dùng một GZIP member cho mỗi chiều trong cả phiên.
+- TCP framed NIO tại cổng `2211`, frame int32 big-endian + UTF-8 có giới hạn kích thước.
+- RMI Byte Registry `1099`, remote object `1098`, binding `RMIByteService`.
+- SOAP Data tại `http://localhost:2221/DataService?wsdl`.
 
 Mọi listener áp dụng timeout, payload cap và giới hạn số phiên đồng thời. TCP dùng virtual threads sau semaphore; UDP dùng request ID hai pha và trả lại cùng challenge khi phase-one datagram bị gửi lặp trước deadline. Không listener nào log runtime qCode hoặc expected answer.
+
+Sau `./mvnw.cmd package`, contract dành cho client nằm tại
+`target/network-programming-online-judge-0.1.0-SNAPSHOT-contracts.jar`. Artifact này được
+sinh từ cùng source of truth với server và chỉ chứa các package công khai `TCP`, `UDP`, `RMI`, `SOAP`.
 
 Chạy đầy đủ kiểm thử:
 

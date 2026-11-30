@@ -32,11 +32,14 @@ Trạng thái: hoàn thành.
 
 ## Phase 4 — Java object, GZIP, NIO, RMI và SOAP
 
+Trạng thái: hoàn thành.
+
 - TCP/UDP Object với deserialization allow-list.
 - TCP GZIP và framed NIO.
 - RMI services, contract JAR và fixed ports.
 - SOAP/WS endpoints và generated WSDL clients.
-- Quality gate: artifact sinh từ source of truth; clean-JVM compatibility tests đạt.
+- Quality gate: contract JAR sinh từ source of truth; Object allow-list, GZIP lifecycle,
+  fragmented NIO frames, RMI registry/stub và SOAP client tạo từ WSDL đều có compatibility tests.
 
 ## Phase 5 — REST, gRPC và MIXED workflows
 

@@ -20,6 +20,7 @@ public class RmiServerLifecycle implements SmartLifecycle {
     private final AtomicBoolean running = new AtomicBoolean();
     private Registry registry;
     private Remote stub;
+    private String previousHostname;
 
     public RmiServerLifecycle(RemoteProtocolProperties properties,
                               ApplicationProperties applicationProperties,
@@ -33,6 +34,7 @@ public class RmiServerLifecycle implements SmartLifecycle {
     public synchronized void start() {
         if (!properties.enabled() || running.get()) return;
         try {
+            previousHostname = System.getProperty("java.rmi.server.hostname");
             System.setProperty("java.rmi.server.hostname", applicationProperties.publicHost());
             registry = LocateRegistry.createRegistry(properties.rmiRegistryPort());
             stub = UnicastRemoteObject.exportObject(byteService, properties.rmiObjectPort());
@@ -55,6 +57,9 @@ public class RmiServerLifecycle implements SmartLifecycle {
         }
         registry = null;
         stub = null;
+        if (previousHostname == null) System.clearProperty("java.rmi.server.hostname");
+        else System.setProperty("java.rmi.server.hostname", previousHostname);
+        previousHostname = null;
         running.set(false);
     }
 
