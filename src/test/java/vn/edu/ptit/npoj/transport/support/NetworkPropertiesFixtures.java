@@ -21,6 +21,10 @@ public final class NetworkPropertiesFixtures {
                 0,
                 0,
                 0,
+                0,
+                0,
+                0,
+                0,
                 0
         );
     }

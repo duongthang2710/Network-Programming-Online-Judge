@@ -62,6 +62,10 @@ app:
     tcp-raw-port: ${TCP_RAW_PORT:2206}
     tcp-data-port: ${TCP_DATA_PORT:2207}
     tcp-character-port: ${TCP_CHARACTER_PORT:2208}
+    tcp-object-port: ${TCP_OBJECT_PORT:2209}
+    tcp-gzip-port: ${TCP_GZIP_PORT:2210}
+    tcp-nio-port: ${TCP_NIO_PORT:2211}
     udp-data-port: ${UDP_DATA_PORT:2207}
     udp-string-port: ${UDP_STRING_PORT:2208}
+    udp-object-port: ${UDP_OBJECT_PORT:2209}
 

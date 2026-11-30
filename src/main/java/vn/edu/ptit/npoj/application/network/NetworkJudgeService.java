@@ -162,7 +162,8 @@ public class NetworkJudgeService implements NetworkJudge {
 
     private boolean isUdp(ProtocolType protocolType) {
         return protocolType == ProtocolType.UDP_DATA
-                || protocolType == ProtocolType.UDP_STRING;
+                || protocolType == ProtocolType.UDP_STRING
+                || protocolType == ProtocolType.UDP_OBJECT;
     }
 
     private NetworkJudgeException failure(String code, String message) {

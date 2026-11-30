@@ -15,8 +15,12 @@ public record NetworkProperties(
         int tcpRawPort,
         int tcpDataPort,
         int tcpCharacterPort,
+        int tcpObjectPort,
+        int tcpGzipPort,
+        int tcpNioPort,
         int udpDataPort,
-        int udpStringPort
+        int udpStringPort,
+        int udpObjectPort
 ) {
     public NetworkProperties {
         if (bindAddress == null || bindAddress.isBlank()) {
@@ -30,8 +34,12 @@ public record NetworkProperties(
         validatePort(tcpRawPort);
         validatePort(tcpDataPort);
         validatePort(tcpCharacterPort);
+        validatePort(tcpObjectPort);
+        validatePort(tcpGzipPort);
+        validatePort(tcpNioPort);
         validatePort(udpDataPort);
         validatePort(udpStringPort);
+        validatePort(udpObjectPort);
     }
 
     private static void requirePositive(Duration value, String property) {
