@@ -23,6 +23,10 @@ public interface NetworkAttemptRepository {
             String studentCode, String qCodeHash, Set<ProtocolType> protocolTypes, Instant now
     );
 
+    Optional<ReusableNetworkChallenge> findReusableChallengeByRequestId(
+            String requestId, ProtocolType protocolType, Instant now
+    );
+
     boolean storeChallenge(
             UUID attemptId,
             int expectedVersion,

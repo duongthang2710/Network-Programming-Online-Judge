@@ -80,4 +80,7 @@ app:
     enabled: ${GRPC_ENABLED:${NETWORK_ENABLED:false}}
     bind-address: ${GRPC_BIND_ADDRESS:0.0.0.0}
     port: ${GRPC_PORT:2240}
+  mixed:
+    udp-port: ${MIXED_UDP_PORT:2250}
+    tcp-port: ${MIXED_TCP_PORT:2251}
 

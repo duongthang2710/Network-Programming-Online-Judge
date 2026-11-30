@@ -18,6 +18,7 @@ import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.config.ApplicationProperties;
 import vn.edu.ptit.npoj.config.RemoteProtocolProperties;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.application.mixed.MixedWorkflowCoordinator;
 
 class RmiServerLifecycleTest {
     @Test
@@ -30,7 +31,8 @@ class RmiServerLifecycleTest {
         var lifecycle = new RmiServerLifecycle(
                 new RemoteProtocolProperties(true, registryPort, objectPort, 0),
                 new ApplicationProperties("test", "1", "127.0.0.1"),
-                new RmiByteServiceAdapter(judge)
+                new RmiByteServiceAdapter(judge),
+                new MixedRmiServiceAdapter(mock(MixedWorkflowCoordinator.class))
         );
         lifecycle.start();
         try {

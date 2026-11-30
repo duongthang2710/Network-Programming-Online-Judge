@@ -143,6 +143,7 @@
                                 <include>RMI/**</include>
                                 <include>SOAP/**</include>
                                 <include>GRPC/**</include>
+                                <include>MIXED/**</include>
                             </includes>
                         </configuration>
                     </execution>

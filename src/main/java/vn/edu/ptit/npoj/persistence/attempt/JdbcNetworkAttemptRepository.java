@@ -127,6 +127,30 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
     }
 
     @Override
+    public Optional<ReusableNetworkChallenge> findReusableChallengeByRequestId(
+            String requestId, ProtocolType protocolType, java.time.Instant now
+    ) {
+        return jdbcTemplate.query(
+                """
+                SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
+                       q.protocol_type
+                FROM attempt a
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE a.transport_request_id = :requestId
+                  AND q.protocol_type = :protocolType
+                  AND a.state = 'AWAITING_ANSWER'
+                  AND a.deadline_at > :now
+                """,
+                Map.of("requestId", requestId, "protocolType", protocolType.name(), "now", utc(now)),
+                resultSet -> resultSet.next() ? Optional.of(new ReusableNetworkChallenge(
+                        resultSet.getObject("id", UUID.class), resultSet.getString("transport_request_id"),
+                        resultSet.getString("payload"), ProtocolType.valueOf(resultSet.getString("protocol_type"))))
+                        : Optional.empty()
+        );
+    }
+
+    @Override
     public boolean storeChallenge(
             UUID attemptId,
             int expectedVersion,

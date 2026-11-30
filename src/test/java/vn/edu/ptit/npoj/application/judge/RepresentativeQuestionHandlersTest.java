@@ -24,7 +24,8 @@ class RepresentativeQuestionHandlersTest {
             new Q2211Handler()
             , new Q2011Handler(), new Q2021Handler(), new Q2031Handler(),
             new Q2041Handler(), new Q2051Handler(), new Q2061Handler(),
-            new Q2111Handler(), new Q2121Handler(), new Q2131Handler(), new Q2133Handler()
+            new Q2111Handler(), new Q2121Handler(), new Q2131Handler(), new Q2133Handler(),
+            new Jnp953Handler(), new Jnp954Handler(), new Jnp963Handler()
     );
 
     @Test
