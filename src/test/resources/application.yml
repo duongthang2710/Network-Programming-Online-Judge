@@ -1,0 +1,8 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:npoj;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  flyway:
+    enabled: false
+
