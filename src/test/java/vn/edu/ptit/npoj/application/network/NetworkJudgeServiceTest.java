@@ -17,7 +17,9 @@ import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.attempt.AttemptClaimService;
+import vn.edu.ptit.npoj.application.attempt.RuntimeQCodeHasher;
 import vn.edu.ptit.npoj.application.judge.Q1511Handler;
+import vn.edu.ptit.npoj.application.judge.Q1612Handler;
 import vn.edu.ptit.npoj.application.judge.QuestionHandlerRegistry;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
@@ -25,6 +27,7 @@ import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptSnapshot;
 import vn.edu.ptit.npoj.domain.attempt.QuestionRuntimeDescriptor;
+import vn.edu.ptit.npoj.domain.attempt.ReusableNetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
@@ -58,6 +61,7 @@ class NetworkJudgeServiceTest {
                 network,
                 new QuestionHandlerRegistry(List.of(handler)),
                 requestIds,
+                new RuntimeQCodeHasher(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
 
@@ -87,6 +91,7 @@ class NetworkJudgeServiceTest {
                 network,
                 new QuestionHandlerRegistry(List.of(new Q1511Handler())),
                 mock(RequestIdGenerator.class),
+                new RuntimeQCodeHasher(),
                 Clock.fixed(NOW, ZoneOffset.UTC)
         );
         var id = UUID.randomUUID();
@@ -94,5 +99,42 @@ class NetworkJudgeServiceTest {
 
         assertThat(service.submitTcp(id, "0", ProtocolType.TCP_BYTE_RAW))
                 .isEqualTo(Verdict.REPLAY_REJECTED);
+    }
+
+    @Test
+    void returnsSameUdpChallengeForDuplicatePhaseOneDatagram() {
+        var claimService = mock(AttemptClaimService.class);
+        var network = mock(NetworkAttemptRepository.class);
+        var hasher = new RuntimeQCodeHasher();
+        var attemptId = UUID.randomUUID();
+        when(network.findReusableChallenge(
+                "B21DCCN001",
+                hasher.hash("Ab3dE7xY"),
+                ProtocolType.UDP_DATA,
+                NOW
+        )).thenReturn(Optional.of(new ReusableNetworkChallenge(
+                attemptId,
+                "NjMPqAdf",
+                "1,2,3",
+                ProtocolType.UDP_DATA
+        )));
+        var service = new NetworkJudgeService(
+                claimService,
+                mock(AttemptRepository.class),
+                network,
+                new QuestionHandlerRegistry(List.of(new Q1612Handler())),
+                mock(RequestIdGenerator.class),
+                hasher,
+                Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+
+        var challenge = service.begin(
+                "b21dccn001", "Ab3dE7xY", ProtocolType.UDP_DATA
+        );
+
+        assertThat(challenge).isEqualTo(new NetworkChallenge(
+                attemptId, "NjMPqAdf", "1,2,3", ProtocolType.UDP_DATA
+        ));
+        verify(claimService, org.mockito.Mockito.never()).claim(any(), any());
     }
 }

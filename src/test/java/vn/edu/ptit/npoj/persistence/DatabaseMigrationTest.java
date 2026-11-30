@@ -20,9 +20,12 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.attempt.Verdict;
+import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.question.QuestionSource;
 import vn.edu.ptit.npoj.persistence.attempt.JdbcAttemptRepository;
+import vn.edu.ptit.npoj.persistence.attempt.JdbcNetworkAttemptRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionCatalogRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionImportRepository;
 
@@ -74,6 +77,7 @@ class DatabaseMigrationTest {
         var questionImports = new JdbcQuestionImportRepository(jdbc);
         var catalog = new JdbcQuestionCatalogRepository(jdbc);
         var attempts = new JdbcAttemptRepository(jdbc);
+        var networkAttempts = new JdbcNetworkAttemptRepository(jdbc);
         var now = Instant.parse("2026-11-30T10:00:00Z");
 
         var source = new QuestionSource(
@@ -125,12 +129,32 @@ class DatabaseMigrationTest {
                 now.plusSeconds(600)
         );
         attempts.create(activeAttempt);
-        assertThat(attempts.claimByStudentCodeAndQCodeHash(
+        var claimed = attempts.claimByStudentCodeAndQCodeHash(
                 "B21DCCN999", activeAttempt.runtimeQCodeHash(), now
-        )).isPresent();
+        ).orElseThrow();
         assertThat(attempts.claimByStudentCodeAndQCodeHash(
                 "B21DCCN999", activeAttempt.runtimeQCodeHash(), now
         )).isEmpty();
+        assertThat(networkAttempts.storeChallenge(
+                activeAttempt.id(),
+                claimed.version(),
+                "ReqId999",
+                new GeneratedChallenge("1,2,3", "6"),
+                now
+        )).isTrue();
+        assertThat(networkAttempts.findReusableChallenge(
+                "B21DCCN999",
+                activeAttempt.runtimeQCodeHash(),
+                ProtocolType.TCP_DATA,
+                now
+        )).get().extracting("requestId", "payload").containsExactly("ReqId999", "1,2,3");
+        var awaiting = networkAttempts.findAwaitingById(activeAttempt.id()).orElseThrow();
+        assertThat(networkAttempts.close(
+                activeAttempt.id(), awaiting.version(), Verdict.ACCEPTED, null, now
+        )).isTrue();
+        assertThat(networkAttempts.close(
+                activeAttempt.id(), awaiting.version(), Verdict.WRONG_ANSWER, null, now
+        )).isFalse();
 
         var overdueAttempt = attempt(
                 userId,

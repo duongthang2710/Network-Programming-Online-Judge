@@ -1,11 +1,13 @@
 package vn.edu.ptit.npoj.application.network;
 
 import java.time.Clock;
+import java.util.Locale;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.ptit.npoj.application.attempt.AttemptClaimService;
+import vn.edu.ptit.npoj.application.attempt.RuntimeQCodeHasher;
 import vn.edu.ptit.npoj.application.judge.QuestionHandlerRegistry;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptRepository;
@@ -21,6 +23,7 @@ public class NetworkJudgeService implements NetworkJudge {
     private final NetworkAttemptRepository networkRepository;
     private final QuestionHandlerRegistry handlers;
     private final RequestIdGenerator requestIdGenerator;
+    private final RuntimeQCodeHasher qCodeHasher;
     private final Clock clock;
 
     public NetworkJudgeService(
@@ -29,6 +32,7 @@ public class NetworkJudgeService implements NetworkJudge {
             NetworkAttemptRepository networkRepository,
             QuestionHandlerRegistry handlers,
             RequestIdGenerator requestIdGenerator,
+            RuntimeQCodeHasher qCodeHasher,
             Clock clock
     ) {
         this.claimService = claimService;
@@ -36,6 +40,7 @@ public class NetworkJudgeService implements NetworkJudge {
         this.networkRepository = networkRepository;
         this.handlers = handlers;
         this.requestIdGenerator = requestIdGenerator;
+        this.qCodeHasher = qCodeHasher;
         this.clock = clock;
     }
 
@@ -46,6 +51,27 @@ public class NetworkJudgeService implements NetworkJudge {
             String qCode,
             ProtocolType protocolType
     ) {
+        if (isUdp(protocolType)) {
+            String normalizedStudentCode = studentCode == null
+                    ? ""
+                    : studentCode.trim().toUpperCase(Locale.ROOT);
+            String normalizedQCode = qCode == null ? "" : qCode.trim();
+            var reusable = networkRepository.findReusableChallenge(
+                    normalizedStudentCode,
+                    qCodeHasher.hash(normalizedQCode),
+                    protocolType,
+                    clock.instant()
+            );
+            if (reusable.isPresent()) {
+                var existing = reusable.orElseThrow();
+                return new NetworkChallenge(
+                        existing.attemptId(),
+                        existing.requestId(),
+                        existing.payload(),
+                        existing.protocolType()
+                );
+            }
+        }
         var attempt = claimService.claim(studentCode, qCode);
         var question = networkRepository.findQuestion(attempt.questionVersionId())
                 .orElseThrow(() -> failure("QUESTION_RUNTIME_NOT_FOUND", "Question version is unavailable"));

@@ -42,6 +42,20 @@ Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau
 
 Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Đặt `QUESTION_BANK_REQUIRED=true` ở production để fail-fast nếu volume ngân hàng chưa được mount.
 
+Các adapter mạng Phase 3 mặc định tắt và không publish cổng. Chỉ bật cho môi trường thực hành đã kiểm soát bằng lệnh:
+
+```powershell
+docker compose -f compose.yml -f compose.network.yml up --build
+```
+
+- TCP Byte Raw tại cổng `2206`, đại diện kiểm thử: Q1511.
+- TCP Data tại cổng `2207`, đại diện kiểm thử: Q1521.
+- TCP Character tại cổng `2208`, đại diện kiểm thử: Q1532.
+- UDP Data tại cổng `2207`, đại diện kiểm thử: Q1612.
+- UDP String tại cổng `2208`, đại diện kiểm thử: Q1621.
+
+Mọi listener áp dụng timeout, payload cap và giới hạn số phiên đồng thời. TCP dùng virtual threads sau semaphore; UDP dùng request ID hai pha và trả lại cùng challenge khi phase-one datagram bị gửi lặp trước deadline. Không listener nào log runtime qCode hoặc expected answer.
+
 Chạy đầy đủ kiểm thử:
 
 ```powershell

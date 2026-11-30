@@ -14,6 +14,7 @@ import org.springframework.stereotype.Repository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptSnapshot;
 import vn.edu.ptit.npoj.domain.attempt.QuestionRuntimeDescriptor;
+import vn.edu.ptit.npoj.domain.attempt.ReusableNetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
@@ -50,6 +51,44 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                         ? Optional.of(new QuestionRuntimeDescriptor(
                                 resultSet.getObject("question_version_id", UUID.class),
                                 resultSet.getString("alias"),
+                                ProtocolType.valueOf(resultSet.getString("protocol_type"))))
+                        : Optional.empty()
+        );
+    }
+
+    @Override
+    public Optional<ReusableNetworkChallenge> findReusableChallenge(
+            String studentCode,
+            String qCodeHash,
+            ProtocolType protocolType,
+            java.time.Instant now
+    ) {
+        return jdbcTemplate.query(
+                """
+                SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
+                       q.protocol_type
+                FROM attempt a
+                JOIN app_user u ON u.id = a.user_id
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE u.student_code = :studentCode
+                  AND a.runtime_qcode_hash = :qCodeHash
+                  AND q.protocol_type = :protocolType
+                  AND a.state = 'AWAITING_ANSWER'
+                  AND a.transport_request_id IS NOT NULL
+                  AND a.deadline_at > :now
+                """,
+                Map.of(
+                        "studentCode", studentCode,
+                        "qCodeHash", qCodeHash,
+                        "protocolType", protocolType.name(),
+                        "now", utc(now)
+                ),
+                resultSet -> resultSet.next()
+                        ? Optional.of(new ReusableNetworkChallenge(
+                                resultSet.getObject("id", UUID.class),
+                                resultSet.getString("transport_request_id"),
+                                resultSet.getString("payload"),
                                 ProtocolType.valueOf(resultSet.getString("protocol_type"))))
                         : Optional.empty()
         );

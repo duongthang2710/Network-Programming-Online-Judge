@@ -18,7 +18,7 @@ WORKDIR /opt/npoj
 COPY --from=build /workspace/target/network-programming-online-judge-*.jar app.jar
 
 USER npoj
-EXPOSE 8080
+EXPOSE 8080 2206/tcp 2207/tcp 2207/udp 2208/tcp 2208/udp
 
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s --retries=3 \
     CMD curl --fail --silent http://localhost:8080/actuator/health/readiness || exit 1

@@ -15,7 +15,7 @@ public final class NetworkPropertiesFixtures {
                 "127.0.0.1",
                 Duration.ofSeconds(2),
                 Duration.ofMillis(50),
-                20,
+                100,
                 4096,
                 0,
                 0,

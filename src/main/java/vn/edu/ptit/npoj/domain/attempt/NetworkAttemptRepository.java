@@ -5,10 +5,18 @@ import java.util.Optional;
 import java.util.UUID;
 
 import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 public interface NetworkAttemptRepository {
 
     Optional<QuestionRuntimeDescriptor> findQuestion(UUID questionVersionId);
+
+    Optional<ReusableNetworkChallenge> findReusableChallenge(
+            String studentCode,
+            String qCodeHash,
+            ProtocolType protocolType,
+            Instant now
+    );
 
     boolean storeChallenge(
             UUID attemptId,

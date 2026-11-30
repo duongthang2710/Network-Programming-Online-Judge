@@ -1,0 +1,10 @@
+services:
+  app:
+    environment:
+      NETWORK_ENABLED: "true"
+    ports:
+      - "${TCP_RAW_HOST_PORT:-2206}:2206/tcp"
+      - "${TCP_DATA_HOST_PORT:-2207}:2207/tcp"
+      - "${UDP_DATA_HOST_PORT:-2207}:2207/udp"
+      - "${TCP_CHARACTER_HOST_PORT:-2208}:2208/tcp"
+      - "${UDP_STRING_HOST_PORT:-2208}:2208/udp"

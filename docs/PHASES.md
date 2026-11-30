@@ -22,11 +22,13 @@ Trạng thái: hoàn thành.
 
 ## Phase 3 — TCP/UDP text và typed adapters
 
+Trạng thái: hoàn thành.
+
 - TCP Byte Raw, Data, Character.
 - UDP Data và String.
 - Reference clients và negative clients.
 - Vertical slice đầu tiên Q1511.
-- Quality gate: correct client AC; malformed/timeout/replay không ảnh hưởng client khác.
+- Quality gate: reference client của năm profile đại diện hoàn tất wire flow; 5.000 deterministic seeds, malformed/replay/duplicate và 50 TCP client song song được kiểm thử; PostgreSQL CI kiểm tra optimistic terminal transition.
 
 ## Phase 4 — Java object, GZIP, NIO, RMI và SOAP
 
