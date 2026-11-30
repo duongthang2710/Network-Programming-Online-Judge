@@ -1,0 +1,117 @@
+package vn.edu.ptit.npoj.persistence.attempt;
+
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Repository;
+import vn.edu.ptit.npoj.domain.attempt.Attempt;
+import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
+import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.attempt.Verdict;
+
+@Repository
+public class JdbcAttemptRepository implements AttemptRepository {
+
+    private static final String SELECT_COLUMNS = """
+            SELECT id, user_id, question_version_id, runtime_qcode_hash, state, verdict,
+                   seed, reference_time, started_at, deadline_at, finished_at, version
+            FROM attempt
+            """;
+
+    private final NamedParameterJdbcTemplate jdbcTemplate;
+
+    public JdbcAttemptRepository(NamedParameterJdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
+    }
+
+    @Override
+    public Attempt create(Attempt attempt) {
+        Map<String, Object> parameters = new HashMap<>();
+        parameters.put("id", attempt.id());
+        parameters.put("userId", attempt.userId());
+        parameters.put("questionVersionId", attempt.questionVersionId());
+        parameters.put("qCodeHash", attempt.runtimeQCodeHash());
+        parameters.put("state", attempt.state().name());
+        parameters.put("seed", attempt.seed());
+        parameters.put("referenceTime", utc(attempt.referenceTime()));
+        parameters.put("startedAt", utc(attempt.startedAt()));
+        parameters.put("deadlineAt", utc(attempt.deadlineAt()));
+        parameters.put("version", attempt.version());
+        jdbcTemplate.update(
+                """
+                INSERT INTO attempt (
+                    id, user_id, question_version_id, runtime_qcode_hash, state, seed,
+                    reference_time, started_at, deadline_at, version
+                ) VALUES (
+                    :id, :userId, :questionVersionId, :qCodeHash, :state, :seed,
+                    :referenceTime, :startedAt, :deadlineAt, :version
+                )
+                """,
+                parameters
+        );
+        return attempt;
+    }
+
+    @Override
+    public void appendEvent(
+            UUID attemptId,
+            String stage,
+            String eventType,
+            java.time.Instant occurredAt
+    ) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO attempt_event (
+                    attempt_id, stage, event_type, safe_metadata_json, occurred_at
+                ) VALUES (
+                    :attemptId, :stage, :eventType, CAST('{}' AS JSONB), :occurredAt
+                )
+                """,
+                Map.of(
+                        "attemptId", attemptId,
+                        "stage", stage,
+                        "eventType", eventType,
+                        "occurredAt", utc(occurredAt)
+                )
+        );
+    }
+
+    @Override
+    public Optional<Attempt> findByIdAndUserId(UUID attemptId, UUID userId) {
+        return jdbcTemplate.query(
+                SELECT_COLUMNS + " WHERE id = :attemptId AND user_id = :userId",
+                Map.of("attemptId", attemptId, "userId", userId),
+                resultSet -> resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty()
+        );
+    }
+
+    private Attempt map(ResultSet resultSet) throws SQLException {
+        String verdict = resultSet.getString("verdict");
+        OffsetDateTime finishedAt = resultSet.getObject("finished_at", OffsetDateTime.class);
+        return new Attempt(
+                resultSet.getObject("id", UUID.class),
+                resultSet.getObject("user_id", UUID.class),
+                resultSet.getObject("question_version_id", UUID.class),
+                resultSet.getString("runtime_qcode_hash"),
+                AttemptState.valueOf(resultSet.getString("state")),
+                verdict == null ? null : Verdict.valueOf(verdict),
+                resultSet.getLong("seed"),
+                resultSet.getObject("reference_time", OffsetDateTime.class).toInstant(),
+                resultSet.getObject("started_at", OffsetDateTime.class).toInstant(),
+                resultSet.getObject("deadline_at", OffsetDateTime.class).toInstant(),
+                finishedAt == null ? null : finishedAt.toInstant(),
+                resultSet.getInt("version")
+        );
+    }
+
+    private OffsetDateTime utc(java.time.Instant instant) {
+        return OffsetDateTime.ofInstant(instant, ZoneOffset.UTC);
+    }
+}

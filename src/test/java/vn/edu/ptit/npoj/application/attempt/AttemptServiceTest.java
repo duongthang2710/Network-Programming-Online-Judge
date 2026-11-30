@@ -1,0 +1,60 @@
+package vn.edu.ptit.npoj.application.attempt;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+
+import org.junit.jupiter.api.Test;
+import vn.edu.ptit.npoj.application.question.QuestionCatalogService;
+import vn.edu.ptit.npoj.config.AttemptProperties;
+import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
+import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.domain.question.QuestionDetail;
+import vn.edu.ptit.npoj.domain.question.QuestionSupportStatus;
+
+class AttemptServiceTest {
+
+    @Test
+    void startsAttemptWithoutPersistingPlainRuntimeCode() {
+        var catalog = mock(QuestionCatalogService.class);
+        var repository = mock(AttemptRepository.class);
+        var creationService = mock(AttemptCreationService.class);
+        var generator = mock(RuntimeQCodeGenerator.class);
+        var hasher = new RuntimeQCodeHasher();
+        var versionId = UUID.randomUUID();
+        var userId = UUID.randomUUID();
+        var now = Instant.parse("2026-11-30T10:00:00Z");
+        when(catalog.getByAlias("JNP-1")).thenReturn(new QuestionDetail(
+                UUID.randomUUID(), versionId, 1, 1, "JNP-1", "Synthetic", "<p>Test</p>",
+                ProtocolType.TCP_DATA, "EASY", QuestionSupportStatus.UNASSESSED
+        ));
+        when(generator.generate()).thenReturn("Ab3dE7xY");
+        when(generator.nextSeed()).thenReturn(42L);
+
+        var service = new AttemptService(
+                catalog,
+                repository,
+                creationService,
+                generator,
+                hasher,
+                new AttemptProperties(Duration.ofMinutes(10)),
+                Clock.fixed(now, ZoneOffset.UTC)
+        );
+        var result = service.start(userId, "JNP-1");
+
+        assertThat(result.runtimeQCode()).isEqualTo("Ab3dE7xY");
+        assertThat(result.attempt().runtimeQCodeHash()).isEqualTo(hasher.hash("Ab3dE7xY"));
+        assertThat(result.attempt().runtimeQCodeHash()).doesNotContain("Ab3dE7xY");
+        assertThat(result.attempt().state()).isEqualTo(AttemptState.TOKEN_ISSUED);
+        assertThat(result.attempt().deadlineAt()).isEqualTo(now.plus(Duration.ofMinutes(10)));
+        verify(creationService).createWithEvent(result.attempt(), now);
+    }
+}
