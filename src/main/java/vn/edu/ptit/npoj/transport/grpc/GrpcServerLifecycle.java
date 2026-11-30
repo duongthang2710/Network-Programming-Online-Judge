@@ -13,12 +13,15 @@ import vn.edu.ptit.npoj.config.GrpcProperties;
 public class GrpcServerLifecycle implements SmartLifecycle {
     private final GrpcProperties properties;
     private final GrpcJudgeService genericService;
+    private final GrpcTypedJudgeService typedService;
     private final AtomicBoolean running = new AtomicBoolean();
     private Server server;
 
-    public GrpcServerLifecycle(GrpcProperties properties, GrpcJudgeService genericService) {
+    public GrpcServerLifecycle(GrpcProperties properties, GrpcJudgeService genericService,
+                               GrpcTypedJudgeService typedService) {
         this.properties = properties;
         this.genericService = genericService;
+        this.typedService = typedService;
     }
 
     @Override
@@ -26,7 +29,7 @@ public class GrpcServerLifecycle implements SmartLifecycle {
         if (!properties.enabled() || running.get()) return;
         try {
             server = NettyServerBuilder.forAddress(new InetSocketAddress(properties.bindAddress(), properties.port()))
-                    .addService(genericService).build().start();
+                    .addService(genericService).addService(typedService).build().start();
             running.set(true);
         } catch (java.io.IOException exception) {
             stop();
