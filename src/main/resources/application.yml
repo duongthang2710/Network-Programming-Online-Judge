@@ -73,4 +73,7 @@ app:
     rmi-registry-port: ${RMI_REGISTRY_PORT:1099}
     rmi-object-port: ${RMI_OBJECT_PORT:1098}
     soap-port: ${SOAP_PORT:2221}
+  rest:
+    enabled: ${REST_ENABLED:${NETWORK_ENABLED:false}}
+    port: ${REST_PORT:2230}
 

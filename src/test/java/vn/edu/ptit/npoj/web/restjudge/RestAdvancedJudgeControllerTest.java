@@ -1,0 +1,67 @@
+package vn.edu.ptit.npoj.web.restjudge;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.util.UUID;
+
+import tools.jackson.databind.json.JsonMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.edu.ptit.npoj.application.network.NetworkChallenge;
+import vn.edu.ptit.npoj.application.network.NetworkJudge;
+import vn.edu.ptit.npoj.domain.attempt.Verdict;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
+
+class RestAdvancedJudgeControllerTest {
+    private final NetworkJudge judge = mock(NetworkJudge.class);
+    private MockMvc mvc;
+
+    @BeforeEach
+    void setUp() {
+        mvc = MockMvcBuilders.standaloneSetup(
+                new RestAdvancedJudgeController(judge, JsonMapper.builder().build())).build();
+    }
+
+    @Test
+    void methodProfileAcceptsPutAndRejectsPatch() throws Exception {
+        when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY", "done", ProtocolType.REST_METHOD))
+                .thenReturn(Verdict.ACCEPTED);
+        String body = "{\"studentCode\":\"B21DCCN001\",\"qCode\":\"Ab3dE7xY\",\"answer\":{\"status\":\"done\"}}";
+        mvc.perform(put("/api/rest/method/Rq3dE7xY").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
+        mvc.perform(patch("/api/rest/method/Rq3dE7xY").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isMethodNotAllowed());
+    }
+
+    @Test
+    void headerProfileRequiresChecksumRoundTrip() throws Exception {
+        String checksum = "a".repeat(64);
+        when(judge.begin("B21DCCN001", "Ab3dE7xY", ProtocolType.REST_HEADER))
+                .thenReturn(new NetworkChallenge(UUID.randomUUID(), "Rq3dE7xY", checksum + "\u001f1,2,3", ProtocolType.REST_HEADER));
+        mvc.perform(get("/api/rest/header").param("studentCode", "B21DCCN001").param("qCode", "Ab3dE7xY"))
+                .andExpect(status().isOk()).andExpect(header().string("X-Checksum", checksum))
+                .andExpect(jsonPath("$.data[2]").value(3));
+    }
+
+    @Test
+    void pathProfileBindsProductAndCurrencyFromUrl() throws Exception {
+        when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY", "1|USD", ProtocolType.REST_PATH))
+                .thenReturn(Verdict.ACCEPTED);
+        mvc.perform(get("/api/rest/path/1").param("studentCode", "B21DCCN001")
+                        .param("qCode", "Ab3dE7xY").param("requestId", "Rq3dE7xY").param("currency", "USD"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
+        verify(judge).submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY", "1|USD", ProtocolType.REST_PATH);
+    }
+}
