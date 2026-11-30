@@ -1,6 +1,7 @@
 package vn.edu.ptit.npoj.domain.attempt;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -11,4 +12,12 @@ public interface AttemptRepository {
     void appendEvent(UUID attemptId, String stage, String eventType, Instant occurredAt);
 
     Optional<Attempt> findByIdAndUserId(UUID attemptId, UUID userId);
+
+    Optional<Attempt> claimByStudentCodeAndQCodeHash(
+            String studentCode,
+            String qCodeHash,
+            Instant now
+    );
+
+    List<UUID> expireOverdue(Instant now);
 }

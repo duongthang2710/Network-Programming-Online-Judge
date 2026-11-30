@@ -51,4 +51,5 @@ app:
     import-on-startup: ${QUESTION_BANK_IMPORT_ON_STARTUP:true}
   attempt:
     ttl: ${ATTEMPT_TTL:10m}
+    expiration-scan-interval: ${ATTEMPT_EXPIRATION_SCAN_INTERVAL:30s}
 

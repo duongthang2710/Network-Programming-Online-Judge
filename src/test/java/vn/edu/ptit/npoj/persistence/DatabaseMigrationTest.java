@@ -3,13 +3,28 @@ package vn.edu.ptit.npoj.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.sql.DriverManager;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import vn.edu.ptit.npoj.domain.attempt.Attempt;
+import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.domain.question.QuestionSource;
+import vn.edu.ptit.npoj.persistence.attempt.JdbcAttemptRepository;
+import vn.edu.ptit.npoj.persistence.question.JdbcQuestionCatalogRepository;
+import vn.edu.ptit.npoj.persistence.question.JdbcQuestionImportRepository;
 
 @Testcontainers(disabledWithoutDocker = true)
 class DatabaseMigrationTest {
@@ -18,13 +33,16 @@ class DatabaseMigrationTest {
     private static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>("postgres:17-alpine");
 
-    @Test
-    void createsCoreTablesOnPostgreSql() throws Exception {
+    @BeforeAll
+    static void migrate() {
         Flyway.configure()
                 .dataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword())
                 .load()
                 .migrate();
+    }
 
+    @Test
+    void createsCoreTablesOnPostgreSql() throws Exception {
         try (var connection = DriverManager.getConnection(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
              var statement = connection.prepareStatement(
@@ -45,6 +63,111 @@ class DatabaseMigrationTest {
                     "flyway_schema_history"
             ));
         }
+    }
+
+    @Test
+    void supportsQuestionCatalogAndAtomicAttemptLifecycle() {
+        var dataSource = new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()
+        );
+        var jdbc = new NamedParameterJdbcTemplate(dataSource);
+        var questionImports = new JdbcQuestionImportRepository(jdbc);
+        var catalog = new JdbcQuestionCatalogRepository(jdbc);
+        var attempts = new JdbcAttemptRepository(jdbc);
+        var now = Instant.parse("2026-11-30T10:00:00Z");
+
+        var source = new QuestionSource(
+                UUID.randomUUID(),
+                999_001,
+                "SYNTHETIC-INTEGRATION",
+                "Synthetic integration question",
+                "<p>Test-only statement</p>",
+                ProtocolType.TCP_DATA,
+                "EASY",
+                "APPROVED",
+                true,
+                "{\"fixture\":true}",
+                "a".repeat(64)
+        );
+        var questionId = questionImports.insertQuestion(source, now);
+        var questionVersionId = questionImports.insertVersion(questionId, 1, source, now);
+        questionImports.setCurrentVersion(questionId, questionVersionId, now);
+
+        var page = catalog.search("integration", ProtocolType.TCP_DATA, "EASY", 0, 20);
+        assertThat(page.totalElements()).isEqualTo(1);
+        assertThat(catalog.findPublicByAlias(source.alias())).isPresent();
+
+        var userId = UUID.randomUUID();
+        jdbc.update(
+                """
+                INSERT INTO app_user (
+                    id, student_code, password_hash, display_name, role, status,
+                    created_at, updated_at
+                ) VALUES (
+                    :id, :studentCode, :passwordHash, :displayName, 'USER', 'ACTIVE',
+                    :now, :now
+                )
+                """,
+                Map.of(
+                        "id", userId,
+                        "studentCode", "B21DCCN999",
+                        "passwordHash", "test-only-hash",
+                        "displayName", "Synthetic User",
+                        "now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
+                )
+        );
+
+        var activeAttempt = attempt(
+                userId,
+                questionVersionId,
+                "b".repeat(64),
+                now,
+                now.plusSeconds(600)
+        );
+        attempts.create(activeAttempt);
+        assertThat(attempts.claimByStudentCodeAndQCodeHash(
+                "B21DCCN999", activeAttempt.runtimeQCodeHash(), now
+        )).isPresent();
+        assertThat(attempts.claimByStudentCodeAndQCodeHash(
+                "B21DCCN999", activeAttempt.runtimeQCodeHash(), now
+        )).isEmpty();
+
+        var overdueAttempt = attempt(
+                userId,
+                questionVersionId,
+                "c".repeat(64),
+                now.minusSeconds(120),
+                now.minusSeconds(60)
+        );
+        attempts.create(overdueAttempt);
+        assertThat(attempts.expireOverdue(now)).contains(overdueAttempt.id());
+        assertThat(attempts.findByIdAndUserId(overdueAttempt.id(), userId))
+                .get()
+                .extracting(Attempt::state, Attempt::verdict)
+                .containsExactly(AttemptState.CLOSED, vn.edu.ptit.npoj.domain.attempt.Verdict.TIMEOUT);
+    }
+
+    private Attempt attempt(
+            UUID userId,
+            UUID questionVersionId,
+            String qCodeHash,
+            Instant startedAt,
+            Instant deadlineAt
+    ) {
+        return new Attempt(
+                UUID.randomUUID(),
+                userId,
+                questionVersionId,
+                qCodeHash,
+                AttemptState.TOKEN_ISSUED,
+                null,
+                42L,
+                startedAt,
+                startedAt,
+                deadlineAt,
+                null,
+                0
+        );
     }
 }
 

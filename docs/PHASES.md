@@ -12,11 +12,13 @@ Dự án được chia thành 8 phase lớn. Mỗi phase dự kiến 5–10 comm
 
 ## Phase 2 — Identity, catalog và attempt core
 
+Trạng thái: hoàn thành.
+
 - Tài khoản, đăng nhập, RBAC.
 - Import ngân hàng đề từ đường dẫn bên ngoài repository.
 - Catalog/search/detail.
 - Attempt token, state machine, event log và cleanup.
-- Quality gate: import đúng 239 đề từ ngân hàng local; token one-time; race/expiry tests đạt.
+- Quality gate: importer nhận đủ 239 đề từ ngân hàng local; runtime token được claim nguyên tử một lần; expiry cleanup và audit events có kiểm thử.
 
 ## Phase 3 — TCP/UDP text và typed adapters
 

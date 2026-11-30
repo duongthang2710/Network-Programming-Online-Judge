@@ -25,10 +25,22 @@ docker compose up --build
 
 Sao chép `.env.example` thành `.env` và thay password trước khi dùng ngoài máy cá nhân. Ngân hàng đề được mount/cấu hình bằng `QUESTION_BANK_PATH`; không copy vào image và không commit lên Git.
 
+Maven dùng để build/test/chạy ứng dụng Java trong lúc phát triển. Docker Compose dựng môi trường tích hợp gồm ứng dụng, PostgreSQL và (tùy chọn) Caddy. Hai công cụ bổ trợ nhau, không thay thế nhau.
+
 Các endpoint nền tảng sau khi chạy:
 
 - `GET http://localhost:8080/api/v1/system/info`
 - `GET http://localhost:8080/actuator/health`
+- `POST http://localhost:8080/api/v1/auth/register`
+- `POST http://localhost:8080/api/v1/auth/login`
+- `GET http://localhost:8080/api/v1/auth/csrf`
+- `GET http://localhost:8080/api/v1/questions`
+- `GET http://localhost:8080/api/v1/questions/{alias}`
+- `POST http://localhost:8080/api/v1/attempts` (cần session và CSRF token)
+
+Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau đó gửi giá trị qua header `X-XSRF-TOKEN` cho các request thay đổi dữ liệu. Runtime qCode chỉ xuất hiện trong response tạo attempt; server chỉ lưu SHA-256 và mỗi qCode chỉ claim được một lần.
+
+Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Đặt `QUESTION_BANK_REQUIRED=true` ở production để fail-fast nếu volume ngân hàng chưa được mount.
 
 Chạy đầy đủ kiểm thử:
 

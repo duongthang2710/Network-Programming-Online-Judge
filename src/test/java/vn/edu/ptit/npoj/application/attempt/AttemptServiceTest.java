@@ -45,7 +45,7 @@ class AttemptServiceTest {
                 creationService,
                 generator,
                 hasher,
-                new AttemptProperties(Duration.ofMinutes(10)),
+                new AttemptProperties(Duration.ofMinutes(10), Duration.ofSeconds(30)),
                 Clock.fixed(now, ZoneOffset.UTC)
         );
         var result = service.start(userId, "JNP-1");

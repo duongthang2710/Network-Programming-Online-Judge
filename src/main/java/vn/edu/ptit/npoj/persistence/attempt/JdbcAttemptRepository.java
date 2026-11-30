@@ -5,6 +5,7 @@ import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -89,6 +90,50 @@ public class JdbcAttemptRepository implements AttemptRepository {
                 SELECT_COLUMNS + " WHERE id = :attemptId AND user_id = :userId",
                 Map.of("attemptId", attemptId, "userId", userId),
                 resultSet -> resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty()
+        );
+    }
+
+    @Override
+    public Optional<Attempt> claimByStudentCodeAndQCodeHash(
+            String studentCode,
+            String qCodeHash,
+            java.time.Instant now
+    ) {
+        return jdbcTemplate.query(
+                """
+                UPDATE attempt a
+                SET state = 'CLIENT_IDENTIFIED', version = a.version + 1
+                FROM app_user u
+                WHERE a.user_id = u.id
+                  AND u.student_code = :studentCode
+                  AND a.runtime_qcode_hash = :qCodeHash
+                  AND a.state = 'TOKEN_ISSUED'
+                  AND a.deadline_at > :now
+                RETURNING a.id, a.user_id, a.question_version_id, a.runtime_qcode_hash,
+                          a.state, a.verdict, a.seed, a.reference_time, a.started_at,
+                          a.deadline_at, a.finished_at, a.version
+                """,
+                Map.of(
+                        "studentCode", studentCode,
+                        "qCodeHash", qCodeHash,
+                        "now", utc(now)
+                ),
+                resultSet -> resultSet.next() ? Optional.of(map(resultSet)) : Optional.empty()
+        );
+    }
+
+    @Override
+    public List<UUID> expireOverdue(java.time.Instant now) {
+        return jdbcTemplate.query(
+                """
+                UPDATE attempt
+                SET state = 'CLOSED', verdict = 'TIMEOUT', finished_at = :now,
+                    version = version + 1
+                WHERE state <> 'CLOSED' AND deadline_at <= :now
+                RETURNING id
+                """,
+                Map.of("now", utc(now)),
+                (resultSet, rowNumber) -> resultSet.getObject("id", UUID.class)
         );
     }
 
