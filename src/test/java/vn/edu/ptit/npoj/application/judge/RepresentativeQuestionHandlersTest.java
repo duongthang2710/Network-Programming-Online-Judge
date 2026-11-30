@@ -22,6 +22,9 @@ class RepresentativeQuestionHandlersTest {
             new Q1631Handler(),
             new Q1711Handler(),
             new Q2211Handler()
+            , new Q2011Handler(), new Q2021Handler(), new Q2031Handler(),
+            new Q2041Handler(), new Q2051Handler(), new Q2061Handler(),
+            new Q2111Handler(), new Q2121Handler(), new Q2131Handler()
     );
 
     @Test
@@ -33,6 +36,7 @@ class RepresentativeQuestionHandlersTest {
                 assertThat(first).isEqualTo(second);
                 assertThat(first.payload()).isNotBlank();
                 assertThat(handler.judge(first.expectedAnswer(), first.expectedAnswer()))
+                        .as(handler.alias())
                         .isEqualTo(Verdict.ACCEPTED);
             }
         }

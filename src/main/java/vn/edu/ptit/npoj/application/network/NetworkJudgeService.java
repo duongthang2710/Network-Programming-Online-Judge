@@ -51,7 +51,7 @@ public class NetworkJudgeService implements NetworkJudge {
             String qCode,
             ProtocolType protocolType
     ) {
-        if (isUdp(protocolType)) {
+        if (isCorrelated(protocolType)) {
             String normalizedStudentCode = studentCode == null
                     ? ""
                     : studentCode.trim().toUpperCase(Locale.ROOT);
@@ -81,7 +81,7 @@ public class NetworkJudgeService implements NetworkJudge {
         }
 
         var generated = handler.generate(attempt.seed());
-        String requestId = isUdp(protocolType) ? requestIdGenerator.generate() : null;
+        String requestId = isCorrelated(protocolType) ? requestIdGenerator.generate() : null;
         boolean stored = networkRepository.storeChallenge(
                 attempt.id(), attempt.version(), requestId, generated, clock.instant()
         );
@@ -107,6 +107,14 @@ public class NetworkJudgeService implements NetworkJudge {
     @Override
     @Transactional
     public Verdict submitUdp(String requestId, String answer, ProtocolType protocolType) {
+        return submitByRequestId(requestId, answer, protocolType);
+    }
+
+    @Override
+    @Transactional
+    public Verdict submitByRequestId(
+            String requestId, String answer, ProtocolType protocolType
+    ) {
         return submit(
                 networkRepository.findAwaitingByRequestId(requestId), answer, protocolType
         );
@@ -173,10 +181,13 @@ public class NetworkJudgeService implements NetworkJudge {
         return verdict;
     }
 
-    private boolean isUdp(ProtocolType protocolType) {
-        return protocolType == ProtocolType.UDP_DATA
-                || protocolType == ProtocolType.UDP_STRING
-                || protocolType == ProtocolType.UDP_OBJECT;
+    private boolean isCorrelated(ProtocolType protocolType) {
+        return switch (protocolType) {
+            case UDP_DATA, UDP_STRING, UDP_OBJECT,
+                 REST_DATA, REST_CHARACTER, REST_OBJECT, REST_METHOD, REST_HEADER, REST_PATH,
+                 GRPC_DATA, GRPC_CHARACTER, GRPC_OBJECT, MIXED -> true;
+            default -> false;
+        };
     }
 
     private NetworkJudgeException failure(String code, String message) {
