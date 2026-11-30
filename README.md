@@ -23,6 +23,19 @@ Hoặc chạy cả ứng dụng và PostgreSQL:
 docker compose up --build
 ```
 
+Sao chép `.env.example` thành `.env` và thay password trước khi dùng ngoài máy cá nhân. Ngân hàng đề được mount/cấu hình bằng `QUESTION_BANK_PATH`; không copy vào image và không commit lên Git.
+
+Các endpoint nền tảng sau khi chạy:
+
+- `GET http://localhost:8080/api/v1/system/info`
+- `GET http://localhost:8080/actuator/health`
+
+Chạy đầy đủ kiểm thử:
+
+```powershell
+./mvnw.cmd verify
+```
+
 ## Tài liệu
 
 - [Kế hoạch tổng thể](PLAN.md)

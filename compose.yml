@@ -1,0 +1,71 @@
+name: npoj
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-npoj}
+      POSTGRES_USER: ${POSTGRES_USER:-npoj}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-npoj}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    networks:
+      - backend
+
+  app:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-npoj}
+      DB_USER: ${POSTGRES_USER:-npoj}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-npoj}
+      DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+      QUESTION_BANK_PATH: ${QUESTION_BANK_PATH:-/opt/npoj/question-bank/N.md}
+      QUESTION_BANK_REQUIRED: ${QUESTION_BANK_REQUIRED:-false}
+    ports:
+      - "8080:8080"
+    networks:
+      - backend
+      - edge
+
+  caddy:
+    image: caddy:2.10-alpine
+    profiles: ["production"]
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks:
+      - edge
+
+volumes:
+  postgres-data:
+  caddy-data:
+  caddy-config:
+
+networks:
+  backend:
+    internal: true
+  edge:
+

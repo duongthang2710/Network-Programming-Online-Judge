@@ -1,0 +1,11 @@
+.git
+.github
+.idea
+.vscode
+target
+question
+data
+logs
+.env
+*.log
+
