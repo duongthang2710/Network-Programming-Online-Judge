@@ -14,8 +14,14 @@ class RepresentativeQuestionHandlersTest {
             new Q1511Handler(),
             new Q1521Handler(),
             new Q1532Handler(),
+            new Q1541Handler(),
+            new Q1551Handler(),
+            new Q1561Handler(),
             new Q1612Handler(),
-            new Q1621Handler()
+            new Q1621Handler(),
+            new Q1631Handler(),
+            new Q1711Handler(),
+            new Q2211Handler()
     );
 
     @Test
