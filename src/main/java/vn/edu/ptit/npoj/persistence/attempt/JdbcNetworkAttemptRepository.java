@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -91,6 +92,37 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                                 resultSet.getString("payload"),
                                 ProtocolType.valueOf(resultSet.getString("protocol_type"))))
                         : Optional.empty()
+        );
+    }
+
+    @Override
+    public Optional<ReusableNetworkChallenge> findReusableChallengeAny(
+            String studentCode, String qCodeHash, Set<ProtocolType> protocolTypes,
+            java.time.Instant now
+    ) {
+        return jdbcTemplate.query(
+                """
+                SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
+                       q.protocol_type
+                FROM attempt a
+                JOIN app_user u ON u.id = a.user_id
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE u.student_code = :studentCode
+                  AND a.runtime_qcode_hash = :qCodeHash
+                  AND q.protocol_type IN (:protocolTypes)
+                  AND a.state = 'AWAITING_ANSWER'
+                  AND a.transport_request_id IS NOT NULL
+                  AND a.deadline_at > :now
+                """,
+                Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
+                        "protocolTypes", protocolTypes.stream().map(Enum::name).toList(),
+                        "now", utc(now)),
+                resultSet -> resultSet.next() ? Optional.of(new ReusableNetworkChallenge(
+                        resultSet.getObject("id", UUID.class),
+                        resultSet.getString("transport_request_id"),
+                        resultSet.getString("payload"),
+                        ProtocolType.valueOf(resultSet.getString("protocol_type")))) : Optional.empty()
         );
     }
 
@@ -185,6 +217,32 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                 """,
                 Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
                         "requestId", requestId, "protocolType", protocolType.name())
+        );
+    }
+
+    @Override
+    public Optional<NetworkAttemptSnapshot> findAwaitingByCorrelationAny(
+            String studentCode, String qCodeHash, String requestId,
+            Set<ProtocolType> protocolTypes
+    ) {
+        return queryOne(
+                """
+                SELECT a.id, q.alias, q.protocol_type,
+                       a.expected_json ->> 'answer' AS expected_answer,
+                       a.deadline_at, a.version
+                FROM attempt a
+                JOIN app_user u ON u.id = a.user_id
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE a.state = 'AWAITING_ANSWER'
+                  AND u.student_code = :studentCode
+                  AND a.runtime_qcode_hash = :qCodeHash
+                  AND a.transport_request_id = :requestId
+                  AND q.protocol_type IN (:protocolTypes)
+                """,
+                Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
+                        "requestId", requestId,
+                        "protocolTypes", protocolTypes.stream().map(Enum::name).toList())
         );
     }
 

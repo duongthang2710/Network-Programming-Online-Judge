@@ -2,6 +2,7 @@ package vn.edu.ptit.npoj.domain.attempt;
 
 import java.time.Instant;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
@@ -16,6 +17,10 @@ public interface NetworkAttemptRepository {
             String qCodeHash,
             ProtocolType protocolType,
             Instant now
+    );
+
+    Optional<ReusableNetworkChallenge> findReusableChallengeAny(
+            String studentCode, String qCodeHash, Set<ProtocolType> protocolTypes, Instant now
     );
 
     boolean storeChallenge(
@@ -38,6 +43,11 @@ public interface NetworkAttemptRepository {
 
     Optional<NetworkAttemptSnapshot> findAwaitingByCorrelation(
             String studentCode, String qCodeHash, String requestId, ProtocolType protocolType
+    );
+
+    Optional<NetworkAttemptSnapshot> findAwaitingByCorrelationAny(
+            String studentCode, String qCodeHash, String requestId,
+            Set<ProtocolType> protocolTypes
     );
 
     boolean close(

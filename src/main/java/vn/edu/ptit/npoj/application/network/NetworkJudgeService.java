@@ -3,6 +3,7 @@ package vn.edu.ptit.npoj.application.network;
 import java.time.Clock;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,15 +52,27 @@ public class NetworkJudgeService implements NetworkJudge {
             String qCode,
             ProtocolType protocolType
     ) {
-        if (isCorrelated(protocolType)) {
+        return beginOneOf(studentCode, qCode, Set.of(protocolType));
+    }
+
+    @Override
+    @Transactional
+    public NetworkChallenge beginOneOf(
+            String studentCode, String qCode, Set<ProtocolType> protocolTypes
+    ) {
+        if (protocolTypes == null || protocolTypes.isEmpty()) {
+            throw failure("PROTOCOL_REQUIRED", "At least one protocol is required");
+        }
+        boolean correlated = protocolTypes.stream().allMatch(this::isCorrelated);
+        if (correlated) {
             String normalizedStudentCode = studentCode == null
                     ? ""
                     : studentCode.trim().toUpperCase(Locale.ROOT);
             String normalizedQCode = qCode == null ? "" : qCode.trim();
-            var reusable = networkRepository.findReusableChallenge(
+            var reusable = networkRepository.findReusableChallengeAny(
                     normalizedStudentCode,
                     qCodeHasher.hash(normalizedQCode),
-                    protocolType,
+                    protocolTypes,
                     clock.instant()
             );
             if (reusable.isPresent()) {
@@ -76,7 +89,8 @@ public class NetworkJudgeService implements NetworkJudge {
         var question = networkRepository.findQuestion(attempt.questionVersionId())
                 .orElseThrow(() -> failure("QUESTION_RUNTIME_NOT_FOUND", "Question version is unavailable"));
         var handler = handlers.require(question.alias());
-        if (question.protocolType() != protocolType || handler.protocolType() != protocolType) {
+        ProtocolType protocolType = question.protocolType();
+        if (!protocolTypes.contains(protocolType) || handler.protocolType() != protocolType) {
             throw failure("PROTOCOL_MISMATCH", "Attempt does not belong to this protocol");
         }
 
@@ -126,12 +140,24 @@ public class NetworkJudgeService implements NetworkJudge {
             String studentCode, String qCode, String requestId,
             String answer, ProtocolType protocolType
     ) {
+        return submitCorrelatedOneOf(studentCode, qCode, requestId, answer, Set.of(protocolType));
+    }
+
+    @Override
+    @Transactional
+    public Verdict submitCorrelatedOneOf(
+            String studentCode, String qCode, String requestId,
+            String answer, Set<ProtocolType> protocolTypes
+    ) {
         String normalizedStudentCode = studentCode == null ? ""
                 : studentCode.trim().toUpperCase(Locale.ROOT);
         String normalizedQCode = qCode == null ? "" : qCode.trim();
-        return submit(networkRepository.findAwaitingByCorrelation(
-                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), requestId, protocolType
-        ), answer, protocolType);
+        var snapshot = networkRepository.findAwaitingByCorrelationAny(
+                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), requestId, protocolTypes
+        );
+        ProtocolType actual = snapshot.map(NetworkAttemptSnapshot::protocolType)
+                .orElseGet(() -> protocolTypes.iterator().next());
+        return submit(snapshot, answer, actual);
     }
 
     @Override

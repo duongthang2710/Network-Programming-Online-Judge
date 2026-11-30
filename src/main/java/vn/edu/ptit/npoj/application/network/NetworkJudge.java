@@ -1,6 +1,7 @@
 package vn.edu.ptit.npoj.application.network;
 
 import java.util.UUID;
+import java.util.Set;
 
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
@@ -8,6 +9,8 @@ import vn.edu.ptit.npoj.domain.question.ProtocolType;
 public interface NetworkJudge {
 
     NetworkChallenge begin(String studentCode, String qCode, ProtocolType protocolType);
+
+    NetworkChallenge beginOneOf(String studentCode, String qCode, Set<ProtocolType> protocolTypes);
 
     Verdict submitTcp(UUID attemptId, String answer, ProtocolType protocolType);
 
@@ -18,6 +21,11 @@ public interface NetworkJudge {
     Verdict submitCorrelated(
             String studentCode, String qCode, String requestId,
             String answer, ProtocolType protocolType
+    );
+
+    Verdict submitCorrelatedOneOf(
+            String studentCode, String qCode, String requestId,
+            String answer, Set<ProtocolType> protocolTypes
     );
 
     Verdict submitForCredentials(

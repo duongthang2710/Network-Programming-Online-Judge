@@ -132,6 +132,12 @@ class TcpRawServerTest {
         }
 
         @Override
+        public NetworkChallenge beginOneOf(String studentCode, String qCode,
+                                            java.util.Set<ProtocolType> protocolTypes) {
+            return begin(studentCode, qCode, protocolTypes.iterator().next());
+        }
+
+        @Override
         public Verdict submitTcp(UUID attemptId, String answer, ProtocolType protocolType) {
             if ("6".equals(answer)) {
                 submissions.incrementAndGet();
@@ -154,6 +160,12 @@ class TcpRawServerTest {
         @Override
         public Verdict submitCorrelated(String studentCode, String qCode, String requestId,
                                         String answer, ProtocolType protocolType) {
+            return Verdict.PROTOCOL_ERROR;
+        }
+
+        @Override
+        public Verdict submitCorrelatedOneOf(String studentCode, String qCode, String requestId,
+                                             String answer, java.util.Set<ProtocolType> protocolTypes) {
             return Verdict.PROTOCOL_ERROR;
         }
 

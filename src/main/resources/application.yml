@@ -76,4 +76,8 @@ app:
   rest:
     enabled: ${REST_ENABLED:${NETWORK_ENABLED:false}}
     port: ${REST_PORT:2230}
+  grpc:
+    enabled: ${GRPC_ENABLED:${NETWORK_ENABLED:false}}
+    bind-address: ${GRPC_BIND_ADDRESS:0.0.0.0}
+    port: ${GRPC_PORT:2240}
 
