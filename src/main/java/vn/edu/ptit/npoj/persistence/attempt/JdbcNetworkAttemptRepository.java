@@ -165,6 +165,30 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
     }
 
     @Override
+    public Optional<NetworkAttemptSnapshot> findAwaitingByCorrelation(
+            String studentCode, String qCodeHash, String requestId, ProtocolType protocolType
+    ) {
+        return queryOne(
+                """
+                SELECT a.id, q.alias, q.protocol_type,
+                       a.expected_json ->> 'answer' AS expected_answer,
+                       a.deadline_at, a.version
+                FROM attempt a
+                JOIN app_user u ON u.id = a.user_id
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE a.state = 'AWAITING_ANSWER'
+                  AND u.student_code = :studentCode
+                  AND a.runtime_qcode_hash = :qCodeHash
+                  AND a.transport_request_id = :requestId
+                  AND q.protocol_type = :protocolType
+                """,
+                Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
+                        "requestId", requestId, "protocolType", protocolType.name())
+        );
+    }
+
+    @Override
     public boolean close(
             UUID attemptId,
             int expectedVersion,

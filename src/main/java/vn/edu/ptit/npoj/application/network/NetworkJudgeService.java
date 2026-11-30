@@ -122,6 +122,20 @@ public class NetworkJudgeService implements NetworkJudge {
 
     @Override
     @Transactional
+    public Verdict submitCorrelated(
+            String studentCode, String qCode, String requestId,
+            String answer, ProtocolType protocolType
+    ) {
+        String normalizedStudentCode = studentCode == null ? ""
+                : studentCode.trim().toUpperCase(Locale.ROOT);
+        String normalizedQCode = qCode == null ? "" : qCode.trim();
+        return submit(networkRepository.findAwaitingByCorrelation(
+                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), requestId, protocolType
+        ), answer, protocolType);
+    }
+
+    @Override
+    @Transactional
     public Verdict submitForCredentials(
             String studentCode, String qCode, String answer, ProtocolType protocolType
     ) {

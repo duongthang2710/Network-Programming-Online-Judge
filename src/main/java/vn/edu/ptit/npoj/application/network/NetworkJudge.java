@@ -15,6 +15,11 @@ public interface NetworkJudge {
 
     Verdict submitByRequestId(String requestId, String answer, ProtocolType protocolType);
 
+    Verdict submitCorrelated(
+            String studentCode, String qCode, String requestId,
+            String answer, ProtocolType protocolType
+    );
+
     Verdict submitForCredentials(
             String studentCode, String qCode, String answer, ProtocolType protocolType
     );

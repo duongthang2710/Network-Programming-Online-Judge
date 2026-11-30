@@ -36,6 +36,10 @@ public interface NetworkAttemptRepository {
             ProtocolType protocolType
     );
 
+    Optional<NetworkAttemptSnapshot> findAwaitingByCorrelation(
+            String studentCode, String qCodeHash, String requestId, ProtocolType protocolType
+    );
+
     boolean close(
             UUID attemptId,
             int expectedVersion,
