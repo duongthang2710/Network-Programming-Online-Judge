@@ -13,5 +13,9 @@ public interface NetworkJudge {
 
     Verdict submitUdp(String requestId, String answer, ProtocolType protocolType);
 
+    Verdict submitForCredentials(
+            String studentCode, String qCode, String answer, ProtocolType protocolType
+    );
+
     void fail(UUID attemptId, Verdict verdict, String errorCode);
 }

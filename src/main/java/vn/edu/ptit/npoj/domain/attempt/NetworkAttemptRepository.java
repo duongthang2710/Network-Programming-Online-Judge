@@ -30,6 +30,12 @@ public interface NetworkAttemptRepository {
 
     Optional<NetworkAttemptSnapshot> findAwaitingByRequestId(String requestId);
 
+    Optional<NetworkAttemptSnapshot> findAwaitingByCredentials(
+            String studentCode,
+            String qCodeHash,
+            ProtocolType protocolType
+    );
+
     boolean close(
             UUID attemptId,
             int expectedVersion,

@@ -147,6 +147,13 @@ class TcpRawServerTest {
         }
 
         @Override
+        public Verdict submitForCredentials(
+                String studentCode, String qCode, String answer, ProtocolType protocolType
+        ) {
+            return Verdict.PROTOCOL_ERROR;
+        }
+
+        @Override
         public void fail(UUID attemptId, Verdict verdict, String errorCode) {
         }
     }

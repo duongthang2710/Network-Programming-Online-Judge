@@ -68,4 +68,9 @@ app:
     udp-data-port: ${UDP_DATA_PORT:2207}
     udp-string-port: ${UDP_STRING_PORT:2208}
     udp-object-port: ${UDP_OBJECT_PORT:2209}
+  remote:
+    enabled: ${REMOTE_ENABLED:${NETWORK_ENABLED:false}}
+    rmi-registry-port: ${RMI_REGISTRY_PORT:1099}
+    rmi-object-port: ${RMI_OBJECT_PORT:1098}
+    soap-port: ${SOAP_PORT:2221}
 

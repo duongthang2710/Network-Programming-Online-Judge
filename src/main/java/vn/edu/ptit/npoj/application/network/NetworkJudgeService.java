@@ -114,6 +114,19 @@ public class NetworkJudgeService implements NetworkJudge {
 
     @Override
     @Transactional
+    public Verdict submitForCredentials(
+            String studentCode, String qCode, String answer, ProtocolType protocolType
+    ) {
+        String normalizedStudentCode = studentCode == null ? ""
+                : studentCode.trim().toUpperCase(Locale.ROOT);
+        String normalizedQCode = qCode == null ? "" : qCode.trim();
+        return submit(networkRepository.findAwaitingByCredentials(
+                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), protocolType
+        ), answer, protocolType);
+    }
+
+    @Override
+    @Transactional
     public void fail(UUID attemptId, Verdict verdict, String errorCode) {
         networkRepository.findAwaitingById(attemptId).ifPresent(snapshot -> {
             if (networkRepository.close(
