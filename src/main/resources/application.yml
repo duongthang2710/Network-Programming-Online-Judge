@@ -52,4 +52,16 @@ app:
   attempt:
     ttl: ${ATTEMPT_TTL:10m}
     expiration-scan-interval: ${ATTEMPT_EXPIRATION_SCAN_INTERVAL:30s}
+  network:
+    enabled: ${NETWORK_ENABLED:false}
+    bind-address: ${NETWORK_BIND_ADDRESS:0.0.0.0}
+    operation-timeout: ${NETWORK_OPERATION_TIMEOUT:5s}
+    raw-idle-timeout: ${NETWORK_RAW_IDLE_TIMEOUT:100ms}
+    max-connections: ${NETWORK_MAX_CONNECTIONS:200}
+    max-inbound-bytes: ${NETWORK_MAX_INBOUND_BYTES:4096}
+    tcp-raw-port: ${TCP_RAW_PORT:2206}
+    tcp-data-port: ${TCP_DATA_PORT:2207}
+    tcp-character-port: ${TCP_CHARACTER_PORT:2208}
+    udp-data-port: ${UDP_DATA_PORT:2207}
+    udp-string-port: ${UDP_STRING_PORT:2208}
 

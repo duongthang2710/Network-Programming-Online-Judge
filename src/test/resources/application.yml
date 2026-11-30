@@ -14,4 +14,16 @@ app:
   attempt:
     ttl: 10m
     expiration-scan-interval: 30s
+  network:
+    enabled: false
+    bind-address: 127.0.0.1
+    operation-timeout: 5s
+    raw-idle-timeout: 100ms
+    max-connections: 20
+    max-inbound-bytes: 4096
+    tcp-raw-port: 2206
+    tcp-data-port: 2207
+    tcp-character-port: 2208
+    udp-data-port: 2207
+    udp-string-port: 2208
 
