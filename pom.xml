@@ -21,6 +21,7 @@
         <java.version>21</java.version>
         <maven.version>3.9.11</maven.version>
         <testcontainers.version>2.0.2</testcontainers.version>
+        <cxf.version>4.1.9</cxf.version>
     </properties>
 
     <dependencies>
@@ -61,6 +62,16 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-frontend-jaxws</artifactId>
+            <version>${cxf.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.cxf</groupId>
+            <artifactId>cxf-rt-transports-http-jetty</artifactId>
+            <version>${cxf.version}</version>
         </dependency>
 
         <dependency>
