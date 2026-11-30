@@ -1,0 +1,30 @@
+# Private question bank (never publish)
+/question/
+
+# Build output
+/target/
+*.class
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+.DS_Store
+Thumbs.db
+
+# Local runtime and secrets
+.env
+.env.*
+!.env.example
+application-local.yml
+*.log
+/logs/
+/data/
+
+# Test and tooling output
+/.testcontainers.properties
+/coverage/
+

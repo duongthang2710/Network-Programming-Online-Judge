@@ -1,0 +1,64 @@
+# Lộ trình triển khai
+
+Dự án được chia thành 8 phase lớn. Mỗi phase dự kiến 5–10 commit tùy khối lượng; không tách commit chỉ để đạt số lượng.
+
+## Phase 1 — Nền tảng chạy được
+
+- Repository hygiene và Maven Wrapper.
+- Spring Boot skeleton, cấu hình môi trường và health API.
+- PostgreSQL schema nền tảng, domain enums và migration.
+- Docker Compose, image production và CI.
+- Quality gate: build/test thành công, ứng dụng khởi động, migration chạy trên PostgreSQL sạch, healthcheck đạt.
+
+## Phase 2 — Identity, catalog và attempt core
+
+- Tài khoản, đăng nhập, RBAC.
+- Import ngân hàng đề từ đường dẫn bên ngoài repository.
+- Catalog/search/detail.
+- Attempt token, state machine, event log và cleanup.
+- Quality gate: import đúng 239 đề từ ngân hàng local; token one-time; race/expiry tests đạt.
+
+## Phase 3 — TCP/UDP text và typed adapters
+
+- TCP Byte Raw, Data, Character.
+- UDP Data và String.
+- Reference clients và negative clients.
+- Vertical slice đầu tiên Q1511.
+- Quality gate: correct client AC; malformed/timeout/replay không ảnh hưởng client khác.
+
+## Phase 4 — Java object, GZIP, NIO, RMI và SOAP
+
+- TCP/UDP Object với deserialization allow-list.
+- TCP GZIP và framed NIO.
+- RMI services, contract JAR và fixed ports.
+- SOAP/WS endpoints và generated WSDL clients.
+- Quality gate: artifact sinh từ source of truth; clean-JVM compatibility tests đạt.
+
+## Phase 5 — REST, gRPC và MIXED workflows
+
+- REST Data/Character/Object/Method/Header/Path.
+- gRPC generic và typed services.
+- RMI+UDP, RMI+TCP, SOAP+UDP orchestration.
+- Quality gate: method/path/header/message semantics và multi-protocol correlation được kiểm thử.
+
+## Phase 6 — Coverage đủ 239 đề
+
+- Generator, validator, comparator và codec dùng chung.
+- Implement toàn bộ question manifests/handlers.
+- Decision packets cho mâu thuẫn nội dung câu hỏi.
+- Quality gate: mọi alias đạt `SUPPORTED`, đủ property/reference/mutant/concurrency tests.
+
+## Phase 7 — Website, admin và thi thử
+
+- UI catalog, progress, history và live result polling.
+- Admin preview/version/publish.
+- Exam templates, timer, scoring và review policy.
+- Quality gate: luồng người dùng/admin/exam end-to-end, không lộ đáp án.
+
+## Phase 8 — Hardening và AWS production
+
+- Rate limits, observability, backup/restore và incident behavior.
+- Load/soak test 50–100 người dùng.
+- Docker production, Caddy, EC2, budget alarms và runbook.
+- Quality gate: đạt SLO, restore drill thành công và deploy/rollback có kiểm chứng.
+
