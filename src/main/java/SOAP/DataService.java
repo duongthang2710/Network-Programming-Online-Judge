@@ -27,4 +27,28 @@ public interface DataService {
             @WebParam(name = "qCode") String qCode,
             @WebParam(name = "sum") int sum
     );
+
+    @WebMethod
+    @WebResult(name = "status")
+    String submitDataString(
+            @WebParam(name = "studentCode") String studentCode,
+            @WebParam(name = "qCode") String qCode,
+            @WebParam(name = "data") String data
+    );
+
+    @WebMethod
+    @WebResult(name = "status")
+    String submitDataStringArray(
+            @WebParam(name = "studentCode") String studentCode,
+            @WebParam(name = "qCode") String qCode,
+            @WebParam(name = "data") List<String> data
+    );
+
+    @WebMethod
+    @WebResult(name = "status")
+    String submitDataIntArray(
+            @WebParam(name = "studentCode") String studentCode,
+            @WebParam(name = "qCode") String qCode,
+            @WebParam(name = "data") List<Integer> data
+    );
 }

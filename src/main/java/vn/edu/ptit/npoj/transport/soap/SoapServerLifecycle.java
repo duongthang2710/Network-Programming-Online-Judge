@@ -174,6 +174,15 @@ public class SoapServerLifecycle implements SmartLifecycle {
                     + SERVICE_NS + "\"><status>" + service.submitDataInt(studentCode, qCode,
                     Integer.parseInt(text(operation, "sum")))
                     + "</status></ns:submitDataIntResponse>");
+            case "submitDataString" -> envelope(statusResponse(SERVICE_NS, "submitDataString",
+                    service.submitDataString(studentCode, qCode, text(operation, "data"))));
+            case "submitDataStringArray" -> envelope(statusResponse(
+                    SERVICE_NS, "submitDataStringArray", service.submitDataStringArray(
+                            studentCode, qCode, texts(operation, "data"))));
+            case "submitDataIntArray" -> envelope(statusResponse(
+                    SERVICE_NS, "submitDataIntArray", service.submitDataIntArray(
+                            studentCode, qCode, texts(operation, "data").stream()
+                                    .map(Integer::valueOf).toList())));
             default -> throw new IllegalArgumentException("Unknown SOAP operation");
         };
     }
@@ -385,14 +394,24 @@ public class SoapServerLifecycle implements SmartLifecycle {
                     <xsd:element name="getDataResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:int" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:element name="submitDataInt"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="sum" type="xsd:int"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:element name="submitDataIntResponse"><xsd:complexType><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:complexType name="StatusResponse"><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType>
+                    <xsd:element name="submitDataString"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="submitDataStringResponse" type="tns:StatusResponse"/>
+                    <xsd:element name="submitDataStringArray"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:string" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="submitDataStringArrayResponse" type="tns:StatusResponse"/>
+                    <xsd:element name="submitDataIntArray"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:int" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element><xsd:element name="submitDataIntArrayResponse" type="tns:StatusResponse"/>
                   </xsd:schema></wsdl:types>
                   <wsdl:message name="getData"><wsdl:part name="parameters" element="tns:getData"/></wsdl:message><wsdl:message name="getDataResponse"><wsdl:part name="parameters" element="tns:getDataResponse"/></wsdl:message>
                   <wsdl:message name="submitDataInt"><wsdl:part name="parameters" element="tns:submitDataInt"/></wsdl:message><wsdl:message name="submitDataIntResponse"><wsdl:part name="parameters" element="tns:submitDataIntResponse"/></wsdl:message>
-                  <wsdl:portType name="DataService"><wsdl:operation name="getData"><wsdl:input message="tns:getData"/><wsdl:output message="tns:getDataResponse"/></wsdl:operation><wsdl:operation name="submitDataInt"><wsdl:input message="tns:submitDataInt"/><wsdl:output message="tns:submitDataIntResponse"/></wsdl:operation></wsdl:portType>
-                  <wsdl:binding name="DataServicePortBinding" type="tns:DataService"><soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/><wsdl:operation name="getData"><soap:operation soapAction=""/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation><wsdl:operation name="submitDataInt"><soap:operation soapAction=""/><wsdl:input><soap:body use="literal"/></wsdl:input><wsdl:output><soap:body use="literal"/></wsdl:output></wsdl:operation></wsdl:binding>
+                  %s
+                  <wsdl:portType name="DataService">%s</wsdl:portType>
+                  <wsdl:binding name="DataServicePortBinding" type="tns:DataService"><soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>%s</wsdl:binding>
                   <wsdl:service name="DataService"><wsdl:port name="DataServicePort" binding="tns:DataServicePortBinding"><soap:address location="%s"/></wsdl:port></wsdl:service>
                 </wsdl:definitions>
-                """.formatted(address);
+                """.formatted(
+                wsdlMessages("submitDataString", "submitDataStringArray", "submitDataIntArray"),
+                wsdlOperations("getData", "submitDataInt", "submitDataString",
+                        "submitDataStringArray", "submitDataIntArray"),
+                wsdlBindings("getData", "submitDataInt", "submitDataString",
+                        "submitDataStringArray", "submitDataIntArray"), address);
     }
 
     private String characterWsdl() {

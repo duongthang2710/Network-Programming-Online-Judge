@@ -32,9 +32,29 @@ public class SoapDataServiceAdapter implements DataService {
 
     @Override
     public String submitDataInt(String studentCode, String qCode, int sum) {
+        return submit(studentCode, qCode, Integer.toString(sum));
+    }
+
+    @Override
+    public String submitDataString(String studentCode, String qCode, String data) {
+        return submit(studentCode, qCode, data);
+    }
+
+    @Override
+    public String submitDataStringArray(String studentCode, String qCode, List<String> data) {
+        return submit(studentCode, qCode, data.stream()
+                .collect(java.util.stream.Collectors.joining(",", "[", "]")));
+    }
+
+    @Override
+    public String submitDataIntArray(String studentCode, String qCode, List<Integer> data) {
+        return submit(studentCode, qCode, data.stream().map(Object::toString)
+                .collect(java.util.stream.Collectors.joining(",", "[", "]")));
+    }
+
+    private String submit(String studentCode, String qCode, String answer) {
         Verdict verdict = judge.submitForCredentials(
-                studentCode, qCode, Integer.toString(sum), ProtocolType.SOAP_DATA
-        );
+                studentCode, qCode, answer, ProtocolType.SOAP_DATA);
         return verdict == Verdict.ACCEPTED ? "AC" : "WA";
     }
 }

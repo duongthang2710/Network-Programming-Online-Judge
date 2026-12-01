@@ -32,6 +32,7 @@ class SoapPayloadCodecTest {
                 .containsExactly("HC700", "HC701");
         assertThat(SoapPayloadCodec.encodeCustomers(customers))
                 .isEqualTo("HC700|8|9000\u001eHC701|4|3000");
+        assertThat(SoapPayloadCodec.encodeCustomers(List.of())).isEqualTo("[]");
     }
 
     @Test

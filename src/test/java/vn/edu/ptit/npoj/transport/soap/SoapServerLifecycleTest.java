@@ -38,6 +38,9 @@ class SoapServerLifecycleTest {
                 .thenReturn(new NetworkChallenge(UUID.randomUUID(), null, "12,45,88,3,210,50", ProtocolType.SOAP_DATA));
         when(judge.submitForCredentials("B21DCCN001", "Ab3dE7xY", "408", ProtocolType.SOAP_DATA))
                 .thenReturn(Verdict.ACCEPTED);
+        when(judge.submitForCredentials("B21DCCN001", "Ab3dE7xY",
+                "primeCount=2;checksum=154", ProtocolType.SOAP_DATA))
+                .thenReturn(Verdict.ACCEPTED);
         var lifecycle = new SoapServerLifecycle(
                 new RemoteProtocolProperties(true, 0, 0, port),
                 NetworkPropertiesFixtures.enabledOnEphemeralPorts(),
@@ -54,6 +57,9 @@ class SoapServerLifecycleTest {
             var values = generatedClient.getData("B21DCCN001", "Ab3dE7xY");
             assertThat(values).containsExactly(12, 45, 88, 3, 210, 50);
             assertThat(generatedClient.submitDataInt("B21DCCN001", "Ab3dE7xY", values.stream().mapToInt(Integer::intValue).sum()))
+                    .isEqualTo("AC");
+            assertThat(generatedClient.submitDataString(
+                    "B21DCCN001", "Ab3dE7xY", "primeCount=2;checksum=154"))
                     .isEqualTo("AC");
             verify(judge, timeout(2_000)).submitForCredentials(
                     "B21DCCN001", "Ab3dE7xY", "408", ProtocolType.SOAP_DATA);

@@ -79,6 +79,7 @@ final class SoapPayloadCodec {
 
     static String encodeCustomers(List<Customer> values) {
         requireCollection(values);
+        if (values.isEmpty()) return "[]";
         return values.stream().map(value -> {
             if (value == null) throw new IllegalArgumentException("SOAP customer list contains null");
             return String.join("|", requireScalar(value.getCustomerId()),
