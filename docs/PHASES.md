@@ -72,10 +72,12 @@ Trạng thái: hoàn thành.
 
 ### Phase 6B — Bộ alias hiện đại `Q*`
 
-Trạng thái: chưa bắt đầu.
+Trạng thái: hoàn thành.
 
-- Implement generator/validator cho các alias hiện đại theo từng protocol family.
-- Mutant tests và compatibility tests cho các contract được công bố.
+- Đủ generator/validator cho 115 alias hiện đại theo từng protocol family.
+- Deterministic/reference tests trên 300 seed cho mỗi grouped handler.
+- Compatibility tests cho RMI stub, SOAP/WSDL, REST HTTP semantics và gRPC/proto.
+- Audit chống alias thiếu/trùng và kiểm tra contract artifact không chứa ngân hàng đề.
 
 ### Phase 6C — Bộ alias tương thích `JNP-*`
 

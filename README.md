@@ -83,6 +83,8 @@ sinh từ cùng source of truth với server và chỉ chứa các package công
 Phase 6 được chốt theo ba mốc lớn: 6A xây engine/manifest/public contracts; 6B triển
 khai bộ alias `Q*`; 6C hoàn thiện tương thích `JNP-*`. Ngân hàng đề và coverage
 manifest thực tế vẫn chỉ tồn tại trong volume riêng tư, không nằm trong artifact Git.
+Phase 6A và 6B đã hoàn thành; registry hiện phủ đủ 115 alias `Q*`. Xem quality gate tại
+[`docs/PHASE_6B.md`](docs/PHASE_6B.md).
 
 Chạy đầy đủ kiểm thử:
 
