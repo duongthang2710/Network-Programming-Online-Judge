@@ -57,10 +57,11 @@ docker compose -f compose.yml -f compose.network.yml up --build
 - TCP GZIP tại cổng `2210`, dùng một GZIP member cho mỗi chiều trong cả phiên.
 - TCP framed NIO tại cổng `2211`, frame int32 big-endian + UTF-8 có giới hạn kích thước.
 - RMI Byte Registry `1099`, remote object `1098`, binding `RMIByteService`.
-- SOAP Data tại `http://localhost:2221/DataService?wsdl`.
+- SOAP Data tại `http://localhost:2221/DataService?wsdl`; SOAP primary của workflow
+  MIXED tại `http://localhost:2221/MixedProductService?wsdl`.
 - REST judge tại cổng `2230`: Data, Character, Object, Method, Header và Path.
 - gRPC plaintext tại cổng `2240`: `JudgeService` generic và `TypedJudgeService`.
-- MIXED secondary UDP `2250`, TCP `2251`; primary qua RMI hoặc SOAP coordinator.
+- MIXED secondary UDP `2250`, TCP `2251`; primary qua RMI hoặc SOAP/WSDL endpoint.
 
 Mọi listener áp dụng timeout, payload cap và giới hạn số phiên đồng thời. TCP dùng virtual threads sau semaphore; UDP dùng request ID hai pha và trả lại cùng challenge khi phase-one datagram bị gửi lặp trước deadline. Không listener nào log runtime qCode hoặc expected answer.
 

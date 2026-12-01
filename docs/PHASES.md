@@ -49,7 +49,7 @@ Trạng thái: triển khai xong, chờ phê duyệt policy truy cập REST mach
 - gRPC generic và typed services.
 - RMI+UDP, RMI+TCP, SOAP+UDP orchestration.
 - Quality gate: method/path/header/message semantics, generated protobuf clients và
-  multi-protocol correlation/replay boundaries được kiểm thử.
+  SOAP client tạo từ WSDL, multi-protocol correlation/replay boundaries được kiểm thử.
 
 ## Phase 6 — Coverage đủ 239 đề
 

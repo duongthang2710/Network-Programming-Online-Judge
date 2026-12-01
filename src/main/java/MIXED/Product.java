@@ -3,6 +3,8 @@ package MIXED;
 import java.io.Serial;
 import java.io.Serializable;
 
+import jakarta.xml.bind.annotation.XmlElement;
+
 public class Product implements Serializable {
     @Serial private static final long serialVersionUID = 20261130L;
     private String studentCode;
@@ -17,6 +19,7 @@ public class Product implements Serializable {
     public Product() { }
     public String getStudentCode() { return studentCode; }
     public void setStudentCode(String value) { studentCode = value; }
+    @XmlElement(name = "qCode")
     public String getQCode() { return qCode; }
     public void setQCode(String value) { qCode = value; }
     public String getRequestId() { return requestId; }
