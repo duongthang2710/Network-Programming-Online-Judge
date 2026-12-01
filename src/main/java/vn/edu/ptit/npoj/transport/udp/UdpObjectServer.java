@@ -8,6 +8,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
 import UDP.Employee;
+import UDP.PricedProduct;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.config.NetworkProperties;
@@ -34,7 +35,7 @@ public class UdpObjectServer extends AbstractManagedUdpServer {
             var bytes = new ByteArrayOutputStream();
             bytes.write(challenge.requestId().getBytes(StandardCharsets.US_ASCII));
             try (var output = new ObjectOutputStream(bytes)) {
-                output.writeObject(ObjectPayloads.employee(challenge.payload()));
+                output.writeObject(ObjectPayloads.udpObject(challenge.payload()));
             }
             send(bytes.toByteArray(), remote);
             return;
@@ -43,14 +44,16 @@ public class UdpObjectServer extends AbstractManagedUdpServer {
         String requestId = new String(payload, 0, REQUEST_ID_LENGTH, StandardCharsets.US_ASCII);
         try (var input = SafeObjectStreams.input(
                 new ByteArrayInputStream(Arrays.copyOfRange(payload, REQUEST_ID_LENGTH, payload.length)),
-                properties().maxInboundBytes(), Employee.class, String.class)) {
+                properties().maxInboundBytes(), Employee.class, PricedProduct.class, String.class)) {
             Object answer = input.readObject();
-            if (!(answer instanceof Employee employee)) throw invalid();
-            judge.submitUdp(requestId, ObjectPayloads.canonical(employee), ProtocolType.UDP_OBJECT);
+            if (!(answer instanceof Employee) && !(answer instanceof PricedProduct)) throw invalid();
+            judge.submitUdp(requestId, ObjectPayloads.canonicalUdp((java.io.Serializable) answer),
+                    ProtocolType.UDP_OBJECT);
         }
     }
 
     private static TransportProtocolException invalid() {
-        return new TransportProtocolException("INVALID_UDP_OBJECT", "Datagram must contain requestId and UDP.Employee");
+        return new TransportProtocolException(
+                "INVALID_UDP_OBJECT", "Datagram must contain requestId and a supported UDP object");
     }
 }

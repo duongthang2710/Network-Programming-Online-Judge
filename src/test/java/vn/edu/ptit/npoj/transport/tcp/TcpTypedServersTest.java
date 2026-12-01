@@ -99,4 +99,35 @@ class TcpTypedServersTest {
             server.stop();
         }
     }
+
+    @Test
+    void dataStreamSupportsStructuredRevenueRecords() throws Exception {
+        var judge = mock(NetworkJudge.class);
+        var id = UUID.randomUUID();
+        when(judge.begin("B21DCCN001", "Ab3dE7xY", ProtocolType.TCP_DATA))
+                .thenReturn(new NetworkChallenge(id, null,
+                        TcpDataServer.RECORD_PAYLOAD_PREFIX + "BOOK,120.50,3|GAME,50.00,2",
+                        ProtocolType.TCP_DATA));
+        var server = new TcpDataServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
+        server.start();
+        try (var socket = new Socket("127.0.0.1", server.boundPort())) {
+            var input = new DataInputStream(socket.getInputStream());
+            var output = new DataOutputStream(socket.getOutputStream());
+            output.writeUTF("B21DCCN001;Ab3dE7xY");
+            output.flush();
+            assertThat(input.readInt()).isEqualTo(2);
+            assertThat(input.readUTF()).isEqualTo("BOOK");
+            assertThat(input.readDouble()).isEqualTo(120.50);
+            assertThat(input.readInt()).isEqualTo(3);
+            assertThat(input.readUTF()).isEqualTo("GAME");
+            assertThat(input.readDouble()).isEqualTo(50.00);
+            assertThat(input.readInt()).isEqualTo(2);
+            output.writeUTF("category=BOOK;total=461.50;records=2");
+            output.flush();
+            verify(judge, timeout(2_000)).submitTcp(
+                    id, "category=BOOK;total=461.50;records=2", ProtocolType.TCP_DATA);
+        } finally {
+            server.stop();
+        }
+    }
 }

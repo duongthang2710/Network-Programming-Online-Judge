@@ -18,6 +18,7 @@ import vn.edu.ptit.npoj.transport.common.TransportProtocolException;
 @Component
 public class TcpDataServer extends AbstractManagedTcpServer {
     public static final String DOUBLE_PAYLOAD_PREFIX = "DOUBLE:";
+    public static final String RECORD_PAYLOAD_PREFIX = "RECORDS:";
 
     private final NetworkJudge judge;
 
@@ -38,7 +39,18 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                     handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_DATA
             );
             attemptId = challenge.attemptId();
-            if (challenge.payload().startsWith(DOUBLE_PAYLOAD_PREFIX)) {
+            if (challenge.payload().startsWith(RECORD_PAYLOAD_PREFIX)) {
+                String records = challenge.payload().substring(RECORD_PAYLOAD_PREFIX.length());
+                String[] rows = records.isEmpty() ? new String[0] : records.split("\\|", -1);
+                output.writeInt(rows.length);
+                for (String row : rows) {
+                    String[] fields = row.split(",", -1);
+                    if (fields.length != 3) throw new IllegalStateException("Invalid TCP data record");
+                    output.writeUTF(fields[0]);
+                    output.writeDouble(Double.parseDouble(fields[1]));
+                    output.writeInt(Integer.parseInt(fields[2]));
+                }
+            } else if (challenge.payload().startsWith(DOUBLE_PAYLOAD_PREFIX)) {
                 double[] values = Arrays.stream(challenge.payload()
                                 .substring(DOUBLE_PAYLOAD_PREFIX.length()).split(","))
                         .mapToDouble(Double::parseDouble)

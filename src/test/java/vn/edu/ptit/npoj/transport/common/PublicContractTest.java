@@ -13,7 +13,9 @@ import RMI.ObjectService;
 import SOAP.Customer;
 import SOAP.ProductY;
 import TCP.Product;
+import TCP.Student;
 import UDP.Employee;
+import UDP.PricedProduct;
 import org.junit.jupiter.api.Test;
 
 class PublicContractTest {
@@ -21,6 +23,8 @@ class PublicContractTest {
     void preservesPublishedSerializationAndRemoteSignatures() throws Exception {
         assertThat(ObjectStreamClass.lookup(Product.class).getSerialVersionUID()).isEqualTo(20231107L);
         assertThat(ObjectStreamClass.lookup(Employee.class).getSerialVersionUID()).isEqualTo(20261107L);
+        assertThat(ObjectStreamClass.lookup(Student.class).getSerialVersionUID()).isEqualTo(20151107L);
+        assertThat(ObjectStreamClass.lookup(PricedProduct.class).getSerialVersionUID()).isEqualTo(20260517L);
         assertThat(Remote.class).isAssignableFrom(ByteService.class);
         assertThat(ByteService.class.getMethod("requestData", String.class, String.class).getReturnType())
                 .isEqualTo(byte[].class);

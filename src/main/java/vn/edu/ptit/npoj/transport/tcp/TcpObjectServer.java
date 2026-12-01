@@ -7,6 +7,7 @@ import java.net.SocketTimeoutException;
 import java.util.UUID;
 
 import TCP.Product;
+import TCP.Student;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.config.NetworkProperties;
@@ -30,17 +31,21 @@ public class TcpObjectServer extends AbstractManagedTcpServer {
         try {
             var output = new ObjectOutputStream(socket.getOutputStream());
             output.flush();
-            var input = SafeObjectStreams.input(socket.getInputStream(), properties().maxInboundBytes(), String.class, Product.class);
+            var input = SafeObjectStreams.input(socket.getInputStream(), properties().maxInboundBytes(),
+                    String.class, Product.class, Student.class);
             Object handshakeValue = input.readObject();
             if (!(handshakeValue instanceof String raw)) throw new InvalidClassException("Handshake must be String");
             var handshake = HandshakeParser.parseTcp(raw);
             var challenge = judge.begin(handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_OBJECT);
             attemptId = challenge.attemptId();
-            output.writeObject(ObjectPayloads.product(challenge.payload()));
+            output.writeObject(ObjectPayloads.tcpObject(challenge.payload()));
             output.flush();
             Object answer = input.readObject();
-            if (!(answer instanceof Product product)) throw new InvalidClassException("Answer must be TCP.Product");
-            judge.submitTcp(attemptId, ObjectPayloads.canonical(product), ProtocolType.TCP_OBJECT);
+            if (!(answer instanceof Product) && !(answer instanceof Student)) {
+                throw new InvalidClassException("Answer must be a supported TCP object");
+            }
+            judge.submitTcp(attemptId, ObjectPayloads.canonicalTcp((java.io.Serializable) answer),
+                    ProtocolType.TCP_OBJECT);
         } catch (SocketTimeoutException exception) {
             fail(attemptId, Verdict.TIMEOUT, "TCP_OBJECT_TIMEOUT"); throw exception;
         } catch (InvalidClassException exception) {
