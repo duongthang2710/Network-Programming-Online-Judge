@@ -45,7 +45,9 @@ public class RestJudgeFacade {
                 Arrays.stream(payload.split(",")).mapToInt(Integer::parseInt).forEach(array::add);
                 yield array;
             }
-            case REST_CHARACTER -> objectMapper.getNodeFactory().textNode(payload);
+            case REST_CHARACTER -> payload.startsWith("JSON:")
+                    ? objectMapper.readTree(payload.substring("JSON:".length()))
+                    : objectMapper.getNodeFactory().textNode(payload);
             case REST_OBJECT -> objectMapper.readTree(payload);
             default -> throw new IllegalArgumentException("Unsupported basic REST protocol");
         };
@@ -60,7 +62,7 @@ public class RestJudgeFacade {
                     + decimal(required(answer, "netTotal")) + "|"
                     + required(answer, "failedCount").asInt()
                     : answer.asText();
-            case REST_OBJECT -> answer.has("carrier")
+            case REST_OBJECT -> answer.isTextual() ? answer.asText() : answer.has("carrier")
                     ? required(answer, "carrier").asText() + "|"
                     + decimal(required(answer, "totalFee")) + "|"
                     + required(answer, "etaDays").asInt()

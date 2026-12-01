@@ -78,4 +78,25 @@ class RestAdvancedJudgeControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
     }
+
+    @Test
+    void advancedHeaderAcceptsAnswerFromJsonBody() throws Exception {
+        String checksum = "1a2b3c4d";
+        when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY",
+                checksum, ProtocolType.REST_HEADER)).thenReturn(Verdict.ACCEPTED);
+        String body = "{\"studentCode\":\"B21DCCN001\",\"qCode\":\"Ab3dE7xY\","
+                + "\"requestId\":\"Rq3dE7xY\",\"answer\":\"" + checksum + "\"}";
+        mvc.perform(post("/api/rest/header/submit").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
+    }
+
+    @Test
+    void advancedPathAcceptsAnswerFromJsonBody() throws Exception {
+        when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY",
+                "R5", ProtocolType.REST_PATH)).thenReturn(Verdict.ACCEPTED);
+        String body = "{\"studentCode\":\"B21DCCN001\",\"qCode\":\"Ab3dE7xY\","
+                + "\"requestId\":\"Rq3dE7xY\",\"answer\":\"R5\"}";
+        mvc.perform(post("/api/rest/path/submit").contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
+    }
 }

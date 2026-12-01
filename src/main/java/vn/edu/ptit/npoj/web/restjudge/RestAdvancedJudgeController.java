@@ -41,11 +41,16 @@ public class RestAdvancedJudgeController {
     @PutMapping("/method/{requestId}")
     RestSubmitResponse submitMethod(@PathVariable String requestId,
                                     @Valid @RequestBody RestMethodSubmitRequest request) {
-        String status = RestJudgeFacade.required(request.answer(), "status").asText();
-        JsonNode activatedBy = request.answer().get("activatedBy");
-        if (activatedBy != null) {
-            status += activatedBy.asText().equals(request.studentCode().toUpperCase(java.util.Locale.ROOT))
-                    ? "|SELF" : "|INVALID";
+        String status;
+        if (request.answer().isTextual() || request.answer().isNumber()) {
+            status = request.answer().asText();
+        } else {
+            status = RestJudgeFacade.required(request.answer(), "status").asText();
+            JsonNode activatedBy = request.answer().get("activatedBy");
+            if (activatedBy != null) {
+                status += activatedBy.asText().equals(request.studentCode().toUpperCase(java.util.Locale.ROOT))
+                        ? "|SELF" : "|INVALID";
+            }
         }
         return result(judge.submitCorrelated(request.studentCode(), request.qCode(), requestId,
                 status, ProtocolType.REST_METHOD));
@@ -74,6 +79,10 @@ public class RestAdvancedJudgeController {
             return ResponseEntity.ok(new RestChallengeResponse(challenge.requestId(),
                     jsonMapper.readTree(challenge.payload().substring("HEADER_SIGNATURE:".length()))));
         }
+        if (challenge.payload().startsWith("JSON:")) {
+            return ResponseEntity.ok(new RestChallengeResponse(challenge.requestId(),
+                    jsonMapper.readTree(challenge.payload().substring("JSON:".length()))));
+        }
         String[] fields = challenge.payload().split(Q2051Handler.SEPARATOR, 2);
         var data = jsonMapper.createArrayNode();
         Arrays.stream(fields[1].split(",")).mapToInt(Integer::parseInt).forEach(data::add);
@@ -88,6 +97,12 @@ public class RestAdvancedJudgeController {
         String answer = signature != null
                 ? signature + "|" + request.studentCode().toUpperCase(java.util.Locale.ROOT)
                 : checksum;
+        if ((answer == null || answer.isBlank()) && request.answer() != null) {
+            answer = request.answer().asText();
+            if (answer.matches("[0-9a-f]{64}")) {
+                answer += "|" + request.studentCode().toUpperCase(java.util.Locale.ROOT);
+            }
+        }
         if (answer == null || answer.isBlank()) {
             throw new vn.edu.ptit.npoj.web.error.ApiException(
                     org.springframework.http.HttpStatus.BAD_REQUEST,
@@ -114,6 +129,14 @@ public class RestAdvancedJudgeController {
         String answer = status == null ? productId + "|" + currency
                 : productId + "|" + status + "|" + page;
         return result(judge.submitCorrelated(studentCode, qCode, requestId,
+                answer, ProtocolType.REST_PATH));
+    }
+
+    @PostMapping("/path/submit")
+    RestSubmitResponse submitPath(@Valid @RequestBody RestSubmitRequest request) {
+        String answer = request.answer().isValueNode()
+                ? request.answer().asText() : request.answer().toString();
+        return result(judge.submitCorrelated(request.studentCode(), request.qCode(), request.requestId(),
                 answer, ProtocolType.REST_PATH));
     }
 
