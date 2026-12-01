@@ -43,13 +43,14 @@ Trạng thái: hoàn thành.
 
 ## Phase 5 — REST, gRPC và MIXED workflows
 
-Trạng thái: triển khai xong, chờ phê duyệt policy truy cập REST machine-to-machine.
+Trạng thái: hoàn thành.
 
 - REST Data/Character/Object/Method/Header/Path.
 - gRPC generic và typed services.
 - RMI+UDP, RMI+TCP, SOAP+UDP orchestration.
 - Quality gate: method/path/header/message semantics, generated protobuf clients và
-  SOAP client tạo từ WSDL, multi-protocol correlation/replay boundaries được kiểm thử.
+  SOAP client tạo từ WSDL, exact-route stateless REST security và multi-protocol
+  correlation/replay boundaries được kiểm thử.
 
 ## Phase 6 — Coverage đủ 239 đề
 

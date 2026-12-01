@@ -3,6 +3,7 @@ package vn.edu.ptit.npoj.security;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -52,5 +54,29 @@ class SecurityConfigurationTest {
         mockMvc.perform(get("/api/v1/admin/anything").with(user("student").roles("USER")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void permitsOnlyKnownStatelessRestJudgeRoutesWithoutCsrf() throws Exception {
+        mockMvc.perform(get("/api/rest/data"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/rest/data/submit")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(get("/api/rest/unknown"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+
+        mockMvc.perform(get("/api/rest/method/request/extra"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void retainsCsrfProtectionForSessionBasedApi() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/logout").with(user("student").roles("USER")))
+                .andExpect(status().isForbidden());
     }
 }

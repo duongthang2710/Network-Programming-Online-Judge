@@ -65,6 +65,11 @@ docker compose -f compose.yml -f compose.network.yml up --build
 
 Mọi listener áp dụng timeout, payload cap và giới hạn số phiên đồng thời. TCP dùng virtual threads sau semaphore; UDP dùng request ID hai pha và trả lại cùng challenge khi phase-one datagram bị gửi lặp trước deadline. Không listener nào log runtime qCode hoặc expected answer.
 
+Sáu nhóm endpoint REST judge là machine-to-machine, stateless và không dùng session/CSRF.
+Security chain chỉ allow-list đúng các route Data/Character/Object/Method/Header/Path;
+route `/api/rest/**` khác vẫn cần đăng nhập. Mỗi thao tác chấm được ràng buộc với tuple
+dùng một lần `studentCode + SHA-256(qCode) + requestId + protocol`; qCode rõ không được lưu.
+
 Sau `./mvnw.cmd package`, contract dành cho client nằm tại
 `target/network-programming-online-judge-0.1.0-SNAPSHOT-contracts.jar`. Artifact này được
 sinh từ cùng source of truth với server và chỉ chứa các package công khai

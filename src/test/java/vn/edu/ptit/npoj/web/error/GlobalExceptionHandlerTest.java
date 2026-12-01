@@ -10,6 +10,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 class GlobalExceptionHandlerTest {
@@ -33,6 +34,14 @@ class GlobalExceptionHandlerTest {
                 .andExpect(jsonPath("$.path").value("/failure"));
     }
 
+    @Test
+    void rendersBindingFailuresAsBadRequests() throws Exception {
+        mockMvc.perform(get("/required"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.path").value("/required"));
+    }
+
     @RestController
     static class FailingController {
 
@@ -43,6 +52,10 @@ class GlobalExceptionHandlerTest {
                     "RESOURCE_NOT_FOUND",
                     "Resource was not found"
             );
+        }
+
+        @GetMapping("/required")
+        void required(@RequestParam String value) {
         }
     }
 }

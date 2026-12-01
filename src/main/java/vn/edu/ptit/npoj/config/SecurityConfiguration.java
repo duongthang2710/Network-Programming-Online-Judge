@@ -3,10 +3,13 @@ package vn.edu.ptit.npoj.config;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
@@ -15,6 +18,15 @@ import vn.edu.ptit.npoj.security.SecurityErrorWriter;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
+
+    private static final String[] REST_JUDGE_ENDPOINTS = {
+            "/api/rest/data", "/api/rest/data/submit",
+            "/api/rest/character", "/api/rest/character/submit",
+            "/api/rest/object", "/api/rest/object/submit",
+            "/api/rest/method", "/api/rest/method/*",
+            "/api/rest/header", "/api/rest/header/submit",
+            "/api/rest/path", "/api/rest/path/*"
+    };
 
     @Bean
     SecurityContextRepository securityContextRepository() {
@@ -27,6 +39,21 @@ public class SecurityConfiguration {
     }
 
     @Bean
+    @Order(1)
+    SecurityFilterChain restJudgeSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher(REST_JUDGE_ENDPOINTS)
+                .csrf(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .securityContext(AbstractHttpConfigurer::disable)
+                .requestCache(AbstractHttpConfigurer::disable)
+                .logout(AbstractHttpConfigurer::disable)
+                .authorizeHttpRequests(authorize -> authorize.anyRequest().permitAll());
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
