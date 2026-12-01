@@ -2,6 +2,7 @@ package vn.edu.ptit.npoj.transport.soap;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 
 import SOAP.DataService;
 import jakarta.jws.WebService;
@@ -18,6 +19,9 @@ import vn.edu.ptit.npoj.domain.question.ProtocolType;
         targetNamespace = DataService.NAMESPACE
 )
 public class SoapDataServiceAdapter implements DataService {
+    private static final Set<ProtocolType> PROTOCOLS =
+            Set.of(ProtocolType.SOAP_DATA, ProtocolType.WS_DATA);
+    private static final String DOUBLE = "DOUBLE:";
     private final NetworkJudge judge;
 
     public SoapDataServiceAdapter(NetworkJudge judge) {
@@ -26,8 +30,17 @@ public class SoapDataServiceAdapter implements DataService {
 
     @Override
     public List<Integer> getData(String studentCode, String qCode) {
-        return Arrays.stream(judge.begin(studentCode, qCode, ProtocolType.SOAP_DATA).payload().split(","))
+        return Arrays.stream(judge.beginOneOf(studentCode, qCode, PROTOCOLS).payload().split(","))
                 .map(Integer::valueOf).toList();
+    }
+
+    @Override
+    public double getDataDouble(String studentCode, String qCode) {
+        String payload = judge.beginOneOf(studentCode, qCode, PROTOCOLS).payload();
+        if (!payload.startsWith(DOUBLE)) {
+            throw new IllegalArgumentException("Expected a double SOAP challenge");
+        }
+        return Double.parseDouble(payload.substring(DOUBLE.length()));
     }
 
     @Override
@@ -53,8 +66,7 @@ public class SoapDataServiceAdapter implements DataService {
     }
 
     private String submit(String studentCode, String qCode, String answer) {
-        Verdict verdict = judge.submitForCredentials(
-                studentCode, qCode, answer, ProtocolType.SOAP_DATA);
+        Verdict verdict = judge.submitForCredentialsOneOf(studentCode, qCode, answer, PROTOCOLS);
         return verdict == Verdict.ACCEPTED ? "AC" : "WA";
     }
 }

@@ -21,6 +21,13 @@ public interface DataService {
     );
 
     @WebMethod
+    @WebResult(name = "data")
+    double getDataDouble(
+            @WebParam(name = "studentCode") String studentCode,
+            @WebParam(name = "qCode") String qCode
+    );
+
+    @WebMethod
     @WebResult(name = "status")
     String submitDataInt(
             @WebParam(name = "studentCode") String studentCode,
