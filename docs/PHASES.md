@@ -54,6 +54,8 @@ Trạng thái: hoàn thành.
 
 ## Phase 6 — Coverage đủ 239 đề
 
+Trạng thái: đang triển khai.
+
 - Generator, validator, comparator và codec dùng chung.
 - Implement toàn bộ question manifests/handlers.
 - Decision packets cho mâu thuẫn nội dung câu hỏi.

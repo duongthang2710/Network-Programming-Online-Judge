@@ -5,6 +5,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.domain.judge.QuestionHandler;
 
@@ -12,6 +13,11 @@ import vn.edu.ptit.npoj.domain.judge.QuestionHandler;
 public class QuestionHandlerRegistry {
 
     private final Map<String, QuestionHandler> handlers;
+
+    @Autowired
+    public QuestionHandlerRegistry(List<QuestionHandler> handlers, QuestionHandlerRuntime runtime) {
+        this(runtime.load(handlers));
+    }
 
     public QuestionHandlerRegistry(List<QuestionHandler> handlers) {
         this.handlers = handlers.stream().collect(Collectors.toUnmodifiableMap(
@@ -26,5 +32,9 @@ public class QuestionHandlerRegistry {
             throw new IllegalArgumentException("Question handler is unavailable: " + alias);
         }
         return handler;
+    }
+
+    public List<QuestionHandler> all() {
+        return List.copyOf(handlers.values());
     }
 }

@@ -49,6 +49,7 @@ class QuestionCoverageManifestReaderTest {
         return "{\"alias\":\"" + alias + "\",\"protocolType\":\"TCP_BYTE_RAW\","
                 + "\"implementationKey\":\"" + implementation + "\",\"status\":\"" + status + "\","
                 + "\"sourceChecksum\":\"" + "a".repeat(64) + "\",\"decisionId\":"
-                + (decision == null ? "null" : "\"" + decision + "\"") + "}";
+                + (decision == null ? "null" : "\"" + decision + "\"")
+                + ",\"parameters\":{\"length\":12}}";
     }
 }

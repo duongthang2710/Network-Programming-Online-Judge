@@ -6,7 +6,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
@@ -43,7 +45,8 @@ public class QuestionCoverageManifestReader {
                         optionalText(node, "implementationKey"),
                         enumValue(node, "status", QuestionSupportStatus.class),
                         requiredText(node, "sourceChecksum"),
-                        optionalText(node, "decisionId")
+                        optionalText(node, "decisionId"),
+                        parameters(node.get("parameters"))
                 ));
             }
             return new QuestionCoverageManifest(schemaVersion, entries);
@@ -81,5 +84,19 @@ public class QuestionCoverageManifestReader {
         } catch (IllegalArgumentException exception) {
             throw new IllegalArgumentException("Invalid enum field: " + field, exception);
         }
+    }
+
+    private static Map<String, String> parameters(JsonNode node) {
+        if (node == null || node.isNull()) return Map.of();
+        if (!node.isObject()) throw new IllegalArgumentException("Coverage parameters must be an object");
+        Map<String, String> parameters = new LinkedHashMap<>();
+        node.properties().forEach(entry -> {
+            JsonNode value = entry.getValue();
+            if (!value.isValueNode() || value.isNull()) {
+                throw new IllegalArgumentException("Coverage parameter must be a scalar: " + entry.getKey());
+            }
+            parameters.put(entry.getKey(), value.asText());
+        });
+        return Map.copyOf(parameters);
     }
 }

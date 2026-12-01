@@ -49,6 +49,10 @@ app:
     path: ${QUESTION_BANK_PATH:question/N.md}
     required: ${QUESTION_BANK_REQUIRED:false}
     import-on-startup: ${QUESTION_BANK_IMPORT_ON_STARTUP:true}
+  question-coverage:
+    path: ${QUESTION_COVERAGE_PATH:question/coverage.json}
+    required: ${QUESTION_COVERAGE_REQUIRED:false}
+    load-on-startup: ${QUESTION_COVERAGE_LOAD_ON_STARTUP:true}
   attempt:
     ttl: ${ATTEMPT_TTL:10m}
     expiration-scan-interval: ${ATTEMPT_EXPIRATION_SCAN_INTERVAL:30s}

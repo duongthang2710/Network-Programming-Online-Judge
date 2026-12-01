@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -65,7 +66,7 @@ class QuestionCoverageAuditorTest {
             ProtocolType protocol
     ) {
         return new QuestionCoverageManifest(1, List.of(new QuestionCoverageEntry(
-                "Q1511", protocol, implementation, status, checksum, decision)));
+                "Q1511", protocol, implementation, status, checksum, decision, Map.of())));
     }
 
     private static DeclarativeQuestionHandler handler() {

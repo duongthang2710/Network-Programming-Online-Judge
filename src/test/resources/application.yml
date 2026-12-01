@@ -11,6 +11,10 @@ app:
     path: question/N.md
     required: false
     import-on-startup: false
+  question-coverage:
+    path: question/coverage.json
+    required: false
+    load-on-startup: false
   attempt:
     ttl: 10m
     expiration-scan-interval: 30s
