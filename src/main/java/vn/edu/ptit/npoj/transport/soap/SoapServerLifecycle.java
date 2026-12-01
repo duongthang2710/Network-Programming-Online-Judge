@@ -3,6 +3,7 @@ package vn.edu.ptit.npoj.transport.soap;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -16,6 +17,8 @@ import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Element;
 import MIXED.Product;
+import SOAP.Customer;
+import SOAP.ProductY;
 import vn.edu.ptit.npoj.config.NetworkProperties;
 import vn.edu.ptit.npoj.config.RemoteProtocolProperties;
 
@@ -24,10 +27,14 @@ public class SoapServerLifecycle implements SmartLifecycle {
     private static final String SOAP_NS = "http://schemas.xmlsoap.org/soap/envelope/";
     private static final String SERVICE_NS = SOAP.DataService.NAMESPACE;
     private static final String MIXED_SERVICE_NS = SOAP.MixedProductService.NAMESPACE;
+    private static final String CHARACTER_SERVICE_NS = SOAP.CharacterService.NAMESPACE;
+    private static final String OBJECT_SERVICE_NS = SOAP.ObjectService.NAMESPACE;
     private final RemoteProtocolProperties remoteProperties;
     private final NetworkProperties networkProperties;
     private final SoapDataServiceAdapter service;
     private final MixedSoapServiceAdapter mixedService;
+    private final SoapCharacterServiceAdapter characterService;
+    private final SoapObjectServiceAdapter objectService;
     private final AtomicBoolean running = new AtomicBoolean();
     private HttpServer server;
     private ExecutorService executor;
@@ -35,11 +42,15 @@ public class SoapServerLifecycle implements SmartLifecycle {
     public SoapServerLifecycle(RemoteProtocolProperties remoteProperties,
                                NetworkProperties networkProperties,
                                SoapDataServiceAdapter service,
-                               MixedSoapServiceAdapter mixedService) {
+                               MixedSoapServiceAdapter mixedService,
+                               SoapCharacterServiceAdapter characterService,
+                               SoapObjectServiceAdapter objectService) {
         this.remoteProperties = remoteProperties;
         this.networkProperties = networkProperties;
         this.service = service;
         this.mixedService = mixedService;
+        this.characterService = characterService;
+        this.objectService = objectService;
     }
 
     @Override
@@ -52,6 +63,8 @@ public class SoapServerLifecycle implements SmartLifecycle {
             server.setExecutor(executor);
             server.createContext("/DataService", this::handle);
             server.createContext("/MixedProductService", this::handleMixed);
+            server.createContext("/CharacterService", this::handleCharacter);
+            server.createContext("/ObjectService", this::handleObject);
             server.start();
             running.set(true);
         } catch (IOException exception) {
@@ -59,6 +72,43 @@ public class SoapServerLifecycle implements SmartLifecycle {
             throw new IllegalStateException("Cannot start SOAP server", exception);
         }
     }
+
+    private void handleCharacter(HttpExchange exchange) throws IOException {
+        handleService(exchange, this::characterWsdl, this::invokeCharacter);
+    }
+
+    private void handleObject(HttpExchange exchange) throws IOException {
+        handleService(exchange, this::objectWsdl, this::invokeObject);
+    }
+
+    private void handleService(HttpExchange exchange, java.util.function.Supplier<String> wsdl,
+                               SoapInvoker invoker) throws IOException {
+        try {
+            if ("GET".equals(exchange.getRequestMethod())
+                    && "wsdl".equalsIgnoreCase(exchange.getRequestURI().getRawQuery())) {
+                respond(exchange, 200, "text/xml; charset=utf-8", wsdl.get());
+            } else if (!"POST".equals(exchange.getRequestMethod())) {
+                respond(exchange, 405, "text/plain; charset=utf-8", "Method not allowed");
+            } else {
+                byte[] request = exchange.getRequestBody().readNBytes(
+                        networkProperties.maxInboundBytes() + 1);
+                if (request.length > networkProperties.maxInboundBytes()) {
+                    respond(exchange, 413, "text/plain; charset=utf-8", "SOAP request too large");
+                } else {
+                    respond(exchange, 200, "text/xml; charset=utf-8", invoker.invoke(request));
+                }
+            }
+        } catch (Exception exception) {
+            if (exchange.getResponseCode() == -1) {
+                respond(exchange, 500, "text/xml; charset=utf-8", fault("Invalid SOAP request"));
+            }
+        } finally {
+            exchange.close();
+        }
+    }
+
+    @FunctionalInterface
+    private interface SoapInvoker { String invoke(byte[] request) throws Exception; }
 
     private void handleMixed(HttpExchange exchange) throws IOException {
         try {
@@ -142,6 +192,54 @@ public class SoapServerLifecycle implements SmartLifecycle {
         };
     }
 
+    private String invokeCharacter(byte[] request) throws Exception {
+        Element operation = operation(request);
+        String studentCode = text(operation, "studentCode");
+        String qCode = text(operation, "qCode");
+        return switch (operation.getLocalName()) {
+            case "requestString" -> envelope(response(CHARACTER_SERVICE_NS, "requestString",
+                    element("data", characterService.requestString(studentCode, qCode))));
+            case "requestStringArray" -> envelope(response(CHARACTER_SERVICE_NS,
+                    "requestStringArray", elements("data",
+                            characterService.requestStringArray(studentCode, qCode))));
+            case "requestCharacter" -> envelope(response(CHARACTER_SERVICE_NS,
+                    "requestCharacter", elements("data",
+                            characterService.requestCharacter(studentCode, qCode))));
+            case "submitString" -> envelope(statusResponse(CHARACTER_SERVICE_NS, "submitString",
+                    characterService.submitString(studentCode, qCode, text(operation, "data"))));
+            case "submitStringArray" -> envelope(statusResponse(CHARACTER_SERVICE_NS,
+                    "submitStringArray", characterService.submitStringArray(
+                            studentCode, qCode, texts(operation, "data"))));
+            case "submitCharacterCharArray" -> envelope(statusResponse(CHARACTER_SERVICE_NS,
+                    "submitCharacterCharArray", characterService.submitCharacterCharArray(
+                            studentCode, qCode, texts(operation, "data").stream()
+                                    .map(Integer::valueOf).toList())));
+            default -> throw new IllegalArgumentException("Unknown SOAP character operation");
+        };
+    }
+
+    private String invokeObject(byte[] request) throws Exception {
+        Element operation = operation(request);
+        String studentCode = text(operation, "studentCode");
+        String qCode = text(operation, "qCode");
+        return switch (operation.getLocalName()) {
+            case "requestProductY" -> envelope(response(OBJECT_SERVICE_NS, "requestProductY",
+                    "<data>" + productYXml(objectService.requestProductY(studentCode, qCode))
+                            + "</data>"));
+            case "submitProductY" -> envelope(statusResponse(OBJECT_SERVICE_NS, "submitProductY",
+                    objectService.submitProductY(studentCode, qCode, productY(child(operation, "data")))));
+            case "requestListCustomer" -> envelope(response(OBJECT_SERVICE_NS,
+                    "requestListCustomer", objectService.requestListCustomer(studentCode, qCode)
+                            .stream().map(value -> "<data>" + customerXml(value) + "</data>")
+                            .collect(java.util.stream.Collectors.joining())));
+            case "submitListCustomer" -> envelope(statusResponse(OBJECT_SERVICE_NS,
+                    "submitListCustomer", objectService.submitListCustomer(studentCode, qCode,
+                            children(operation, "data").stream().map(SoapServerLifecycle::customer)
+                                    .toList())));
+            default -> throw new IllegalArgumentException("Unknown SOAP object operation");
+        };
+    }
+
     private static Element operation(byte[] request) throws Exception {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setNamespaceAware(true);
@@ -180,6 +278,52 @@ public class SoapServerLifecycle implements SmartLifecycle {
                 + element("discount", Integer.toString(product.getDiscount()));
     }
 
+    private static ProductY productY(Element element) {
+        var value = new ProductY();
+        value.setName(optionalText(element, "name"));
+        value.setPrice(Double.parseDouble(text(element, "price")));
+        value.setTaxRate(Double.parseDouble(text(element, "taxRate")));
+        value.setDiscount(Double.parseDouble(text(element, "discount")));
+        value.setFinalPrice(Double.parseDouble(text(element, "finalPrice")));
+        return value;
+    }
+
+    private static String productYXml(ProductY value) {
+        return element("name", value.getName())
+                + element("price", Double.toString(value.getPrice()))
+                + element("taxRate", Double.toString(value.getTaxRate()))
+                + element("discount", Double.toString(value.getDiscount()))
+                + element("finalPrice", Double.toString(value.getFinalPrice()));
+    }
+
+    private static Customer customer(Element element) {
+        var value = new Customer();
+        value.setCustomerId(text(element, "customerId"));
+        value.setPurchaseCount(Integer.parseInt(text(element, "purchaseCount")));
+        value.setTotalSpent(Double.parseDouble(text(element, "totalSpent")));
+        return value;
+    }
+
+    private static String customerXml(Customer value) {
+        return element("customerId", value.getCustomerId())
+                + element("purchaseCount", Integer.toString(value.getPurchaseCount()))
+                + element("totalSpent", Double.toString(value.getTotalSpent()));
+    }
+
+    private static String response(String namespace, String operation, String content) {
+        return "<ns:" + operation + "Response xmlns:ns=\"" + namespace + "\">"
+                + content + "</ns:" + operation + "Response>";
+    }
+
+    private static String statusResponse(String namespace, String operation, String status) {
+        return response(namespace, operation, element("status", status));
+    }
+
+    private static String elements(String name, java.util.Collection<?> values) {
+        return values.stream().map(value -> element(name, value.toString()))
+                .collect(java.util.stream.Collectors.joining());
+    }
+
     private static String element(String name, String value) {
         return "<" + name + ">" + xml(value) + "</" + name + ">";
     }
@@ -204,6 +348,32 @@ public class SoapServerLifecycle implements SmartLifecycle {
         return nodes.item(0).getTextContent();
     }
 
+    private static String optionalText(Element parent, String name) {
+        var nodes = parent.getElementsByTagNameNS("*", name);
+        return nodes.getLength() == 0 ? "" : nodes.item(0).getTextContent();
+    }
+
+    private static java.util.List<String> texts(Element parent, String name) {
+        var nodes = parent.getElementsByTagNameNS("*", name);
+        return java.util.stream.IntStream.range(0, nodes.getLength())
+                .mapToObj(index -> nodes.item(index).getTextContent()).toList();
+    }
+
+    private static Element child(Element parent, String name) {
+        var nodes = parent.getElementsByTagNameNS("*", name);
+        if (nodes.getLength() != 1 || !(nodes.item(0) instanceof Element element)) {
+            throw new IllegalArgumentException("Missing " + name);
+        }
+        return element;
+    }
+
+    private static java.util.List<Element> children(Element parent, String name) {
+        var nodes = parent.getElementsByTagNameNS("*", name);
+        return java.util.stream.IntStream.range(0, nodes.getLength())
+                .mapToObj(nodes::item).filter(Element.class::isInstance)
+                .map(Element.class::cast).toList();
+    }
+
     private String wsdl() {
         String address = "http://" + networkProperties.bindAddress() + ":"
                 + remoteProperties.soapPort() + "/DataService";
@@ -223,6 +393,96 @@ public class SoapServerLifecycle implements SmartLifecycle {
                   <wsdl:service name="DataService"><wsdl:port name="DataServicePort" binding="tns:DataServicePortBinding"><soap:address location="%s"/></wsdl:port></wsdl:service>
                 </wsdl:definitions>
                 """.formatted(address);
+    }
+
+    private String characterWsdl() {
+        String address = "http://" + networkProperties.bindAddress() + ":"
+                + remoteProperties.soapPort() + "/CharacterService";
+        return """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://soap.npoj.ptit.edu.vn/character/" targetNamespace="http://soap.npoj.ptit.edu.vn/character/" name="CharacterService">
+                  <wsdl:types><xsd:schema targetNamespace="http://soap.npoj.ptit.edu.vn/character/" elementFormDefault="unqualified">
+                    <xsd:element name="requestString"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestStringResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestStringArray"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestStringArrayResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:string" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestCharacter"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestCharacterResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:int" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitString"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitStringArray"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:string" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitCharacterCharArray"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="xsd:int" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitStringResponse" type="tns:StatusResponse"/><xsd:element name="submitStringArrayResponse" type="tns:StatusResponse"/><xsd:element name="submitCharacterCharArrayResponse" type="tns:StatusResponse"/>
+                    <xsd:complexType name="StatusResponse"><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType>
+                  </xsd:schema></wsdl:types>
+                  %s
+                  <wsdl:portType name="CharacterService">%s</wsdl:portType>
+                  <wsdl:binding name="CharacterServicePortBinding" type="tns:CharacterService"><soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>%s</wsdl:binding>
+                  <wsdl:service name="CharacterService"><wsdl:port name="CharacterServicePort" binding="tns:CharacterServicePortBinding"><soap:address location="%s"/></wsdl:port></wsdl:service>
+                </wsdl:definitions>
+                """.formatted(
+                wsdlMessages("requestString", "requestStringArray", "requestCharacter",
+                        "submitString", "submitStringArray", "submitCharacterCharArray"),
+                wsdlOperations("requestString", "requestStringArray", "requestCharacter",
+                        "submitString", "submitStringArray", "submitCharacterCharArray"),
+                wsdlBindings("requestString", "requestStringArray", "requestCharacter",
+                        "submitString", "submitStringArray", "submitCharacterCharArray"), address);
+    }
+
+    private String objectWsdl() {
+        String address = "http://" + networkProperties.bindAddress() + ":"
+                + remoteProperties.soapPort() + "/ObjectService";
+        return """
+                <?xml version="1.0" encoding="UTF-8"?>
+                <wsdl:definitions xmlns:wsdl="http://schemas.xmlsoap.org/wsdl/" xmlns:soap="http://schemas.xmlsoap.org/wsdl/soap/" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:tns="http://soap.npoj.ptit.edu.vn/object/" targetNamespace="http://soap.npoj.ptit.edu.vn/object/" name="ObjectService">
+                  <wsdl:types><xsd:schema targetNamespace="http://soap.npoj.ptit.edu.vn/object/" elementFormDefault="unqualified">
+                    <xsd:complexType name="ProductY"><xsd:sequence><xsd:element name="name" type="xsd:string"/><xsd:element name="price" type="xsd:double"/><xsd:element name="taxRate" type="xsd:double"/><xsd:element name="discount" type="xsd:double"/><xsd:element name="finalPrice" type="xsd:double"/></xsd:sequence></xsd:complexType>
+                    <xsd:complexType name="Customer"><xsd:sequence><xsd:element name="customerId" type="xsd:string"/><xsd:element name="purchaseCount" type="xsd:int"/><xsd:element name="totalSpent" type="xsd:double"/></xsd:sequence></xsd:complexType>
+                    <xsd:complexType name="StatusResponse"><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType>
+                    <xsd:element name="requestProductY"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestProductYResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="tns:ProductY"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitProductY"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="tns:ProductY"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitProductYResponse" type="tns:StatusResponse"/>
+                    <xsd:element name="requestListCustomer"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="requestListCustomerResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="tns:Customer" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitListCustomer"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="data" type="tns:Customer" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="submitListCustomerResponse" type="tns:StatusResponse"/>
+                  </xsd:schema></wsdl:types>
+                  %s
+                  <wsdl:portType name="ObjectService">%s</wsdl:portType>
+                  <wsdl:binding name="ObjectServicePortBinding" type="tns:ObjectService"><soap:binding transport="http://schemas.xmlsoap.org/soap/http" style="document"/>%s</wsdl:binding>
+                  <wsdl:service name="ObjectService"><wsdl:port name="ObjectServicePort" binding="tns:ObjectServicePortBinding"><soap:address location="%s"/></wsdl:port></wsdl:service>
+                </wsdl:definitions>
+                """.formatted(
+                wsdlMessages("requestProductY", "submitProductY", "requestListCustomer",
+                        "submitListCustomer"),
+                wsdlOperations("requestProductY", "submitProductY", "requestListCustomer",
+                        "submitListCustomer"),
+                wsdlBindings("requestProductY", "submitProductY", "requestListCustomer",
+                        "submitListCustomer"), address);
+    }
+
+    private static String wsdlMessages(String... operations) {
+        return Arrays.stream(operations).map(operation ->
+                "<wsdl:message name=\"" + operation + "\"><wsdl:part name=\"parameters\" element=\"tns:"
+                        + operation + "\"/></wsdl:message><wsdl:message name=\"" + operation
+                        + "Response\"><wsdl:part name=\"parameters\" element=\"tns:"
+                        + operation + "Response\"/></wsdl:message>")
+                .collect(java.util.stream.Collectors.joining());
+    }
+
+    private static String wsdlOperations(String... operations) {
+        return Arrays.stream(operations).map(operation -> "<wsdl:operation name=\"" + operation
+                + "\"><wsdl:input message=\"tns:" + operation
+                + "\"/><wsdl:output message=\"tns:" + operation
+                + "Response\"/></wsdl:operation>")
+                .collect(java.util.stream.Collectors.joining());
+    }
+
+    private static String wsdlBindings(String... operations) {
+        return Arrays.stream(operations).map(operation -> "<wsdl:operation name=\"" + operation
+                + "\"><soap:operation soapAction=\"\"/><wsdl:input><soap:body use=\"literal\"/></wsdl:input>"
+                + "<wsdl:output><soap:body use=\"literal\"/></wsdl:output></wsdl:operation>")
+                .collect(java.util.stream.Collectors.joining());
     }
 
     private String mixedWsdl() {

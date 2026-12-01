@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ import vn.edu.ptit.npoj.domain.attempt.QuestionRuntimeDescriptor;
 import vn.edu.ptit.npoj.domain.attempt.ReusableNetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.domain.judge.QuestionHandler;
 
 class NetworkJudgeServiceTest {
 
@@ -136,5 +138,32 @@ class NetworkJudgeServiceTest {
                 attemptId, "NjMPqAdf", "1,2,3", ProtocolType.UDP_DATA
         ));
         verify(claimService, org.mockito.Mockito.never()).claim(any(), any());
+    }
+
+    @Test
+    void submitsCredentialBoundAttemptAcrossCompatibleProtocolFamily() {
+        var network = mock(NetworkAttemptRepository.class);
+        var attempts = mock(AttemptRepository.class);
+        var handler = mock(QuestionHandler.class);
+        var hasher = new RuntimeQCodeHasher();
+        var protocols = Set.of(ProtocolType.SOAP_CHARACTER, ProtocolType.WS_CHARACTER);
+        var attemptId = UUID.randomUUID();
+        var snapshot = new NetworkAttemptSnapshot(attemptId, "SOAP_TEST",
+                ProtocolType.WS_CHARACTER, "answer", NOW.plusSeconds(60), 2);
+        when(handler.alias()).thenReturn("SOAP_TEST");
+        when(handler.judge("answer", "answer")).thenReturn(Verdict.ACCEPTED);
+        when(network.findAwaitingByCredentialsAny(
+                "B21DCCN001", hasher.hash("CharCode"), protocols))
+                .thenReturn(Optional.of(snapshot));
+        when(network.close(attemptId, 2, Verdict.ACCEPTED, null, NOW)).thenReturn(true);
+        var service = new NetworkJudgeService(
+                mock(AttemptClaimService.class), attempts, network,
+                new QuestionHandlerRegistry(List.of(handler)), mock(RequestIdGenerator.class),
+                hasher, Clock.fixed(NOW, ZoneOffset.UTC));
+
+        assertThat(service.submitForCredentialsOneOf(
+                "b21dccn001", "CharCode", "answer", protocols))
+                .isEqualTo(Verdict.ACCEPTED);
+        verify(network).close(attemptId, 2, Verdict.ACCEPTED, null, NOW);
     }
 }

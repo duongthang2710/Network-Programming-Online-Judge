@@ -45,6 +45,12 @@ public interface NetworkAttemptRepository {
             ProtocolType protocolType
     );
 
+    Optional<NetworkAttemptSnapshot> findAwaitingByCredentialsAny(
+            String studentCode,
+            String qCodeHash,
+            Set<ProtocolType> protocolTypes
+    );
+
     Optional<NetworkAttemptSnapshot> findAwaitingByCorrelation(
             String studentCode, String qCodeHash, String requestId, ProtocolType protocolType
     );

@@ -166,12 +166,26 @@ public class NetworkJudgeService implements NetworkJudge {
     public Verdict submitForCredentials(
             String studentCode, String qCode, String answer, ProtocolType protocolType
     ) {
+        return submitForCredentialsOneOf(studentCode, qCode, answer, Set.of(protocolType));
+    }
+
+    @Override
+    @Transactional
+    public Verdict submitForCredentialsOneOf(
+            String studentCode, String qCode, String answer, Set<ProtocolType> protocolTypes
+    ) {
+        if (protocolTypes == null || protocolTypes.isEmpty()) {
+            throw failure("PROTOCOL_REQUIRED", "At least one protocol is required");
+        }
         String normalizedStudentCode = studentCode == null ? ""
                 : studentCode.trim().toUpperCase(Locale.ROOT);
         String normalizedQCode = qCode == null ? "" : qCode.trim();
-        return submit(networkRepository.findAwaitingByCredentials(
-                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), protocolType
-        ), answer, protocolType);
+        var snapshot = networkRepository.findAwaitingByCredentialsAny(
+                normalizedStudentCode, qCodeHasher.hash(normalizedQCode), protocolTypes
+        );
+        ProtocolType actual = snapshot.map(NetworkAttemptSnapshot::protocolType)
+                .orElseGet(() -> protocolTypes.iterator().next());
+        return submit(snapshot, answer, actual);
     }
 
     @Override

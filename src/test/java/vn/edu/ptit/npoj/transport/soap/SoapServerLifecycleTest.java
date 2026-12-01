@@ -8,13 +8,18 @@ import static org.mockito.Mockito.when;
 
 import java.net.ServerSocket;
 import java.net.URI;
+import java.util.List;
 import java.util.UUID;
 
 import MIXED.Product;
 import javax.xml.namespace.QName;
 
 import SOAP.DataService;
+import SOAP.CharacterService;
+import SOAP.Customer;
 import SOAP.MixedProductService;
+import SOAP.ObjectService;
+import SOAP.ProductY;
 import jakarta.xml.ws.Service;
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.network.NetworkChallenge;
@@ -37,7 +42,9 @@ class SoapServerLifecycleTest {
                 new RemoteProtocolProperties(true, 0, 0, port),
                 NetworkPropertiesFixtures.enabledOnEphemeralPorts(),
                 new SoapDataServiceAdapter(judge),
-                mock(MixedSoapServiceAdapter.class)
+                mock(MixedSoapServiceAdapter.class),
+                mock(SoapCharacterServiceAdapter.class),
+                mock(SoapObjectServiceAdapter.class)
         );
         lifecycle.start();
         try {
@@ -71,7 +78,9 @@ class SoapServerLifecycleTest {
                 new RemoteProtocolProperties(true, 0, 0, port),
                 NetworkPropertiesFixtures.enabledOnEphemeralPorts(),
                 mock(SoapDataServiceAdapter.class),
-                mixedService
+                mixedService,
+                mock(SoapCharacterServiceAdapter.class),
+                mock(SoapObjectServiceAdapter.class)
         );
         lifecycle.start();
         try {
@@ -91,6 +100,76 @@ class SoapServerLifecycleTest {
             verify(mixedService, timeout(2_000)).order(captor.capture());
             assertThat(captor.getValue().getDiscount()).isEqualTo(21);
             assertThat(captor.getValue().getRequestId()).isEqualTo("Rq3dE7xY");
+        } finally { lifecycle.stop(); }
+    }
+
+    @Test
+    void exposesCharacterWsdlForScalarAndArrayOperations() throws Exception {
+        int port = freePort();
+        var characterService = mock(SoapCharacterServiceAdapter.class);
+        when(characterService.requestString("B21DCCN001", "CHAR001")).thenReturn("HelloWorld");
+        when(characterService.requestStringArray("B21DCCN001", "CHAR002"))
+                .thenReturn(List.of("INFO first", "ERROR second"));
+        when(characterService.submitString("B21DCCN001", "CHAR001", "dlroWolleH"))
+                .thenReturn("AC");
+        var lifecycle = new SoapServerLifecycle(
+                new RemoteProtocolProperties(true, 0, 0, port),
+                NetworkPropertiesFixtures.enabledOnEphemeralPorts(),
+                mock(SoapDataServiceAdapter.class), mock(MixedSoapServiceAdapter.class),
+                characterService, mock(SoapObjectServiceAdapter.class));
+        lifecycle.start();
+        try {
+            var wsdl = URI.create("http://127.0.0.1:" + port + "/CharacterService?wsdl").toURL();
+            var client = Service.create(wsdl,
+                    new QName(CharacterService.NAMESPACE, "CharacterService"))
+                    .getPort(new QName(CharacterService.NAMESPACE, "CharacterServicePort"),
+                            CharacterService.class);
+
+            assertThat(client.requestString("B21DCCN001", "CHAR001")).isEqualTo("HelloWorld");
+            assertThat(client.requestStringArray("B21DCCN001", "CHAR002"))
+                    .containsExactly("INFO first", "ERROR second");
+            assertThat(client.submitString("B21DCCN001", "CHAR001", "dlroWolleH"))
+                    .isEqualTo("AC");
+        } finally { lifecycle.stop(); }
+    }
+
+    @Test
+    void exposesObjectWsdlForProductAndCustomerOperations() throws Exception {
+        int port = freePort();
+        var objectService = mock(SoapObjectServiceAdapter.class);
+        var product = new ProductY();
+        product.setName("Laptop"); product.setPrice(1000); product.setTaxRate(10);
+        product.setDiscount(5); product.setFinalPrice(0);
+        var customer = new Customer();
+        customer.setCustomerId("HC700"); customer.setPurchaseCount(8); customer.setTotalSpent(9000);
+        when(objectService.requestProductY("B21DCCN001", "OBJ001")).thenReturn(product);
+        when(objectService.requestListCustomer("B21DCCN001", "OBJ002"))
+                .thenReturn(List.of(customer));
+        when(objectService.submitProductY(org.mockito.ArgumentMatchers.eq("B21DCCN001"),
+                org.mockito.ArgumentMatchers.eq("OBJ001"),
+                org.mockito.ArgumentMatchers.any(ProductY.class))).thenReturn("AC");
+        var lifecycle = new SoapServerLifecycle(
+                new RemoteProtocolProperties(true, 0, 0, port),
+                NetworkPropertiesFixtures.enabledOnEphemeralPorts(),
+                mock(SoapDataServiceAdapter.class), mock(MixedSoapServiceAdapter.class),
+                mock(SoapCharacterServiceAdapter.class), objectService);
+        lifecycle.start();
+        try {
+            var wsdl = URI.create("http://127.0.0.1:" + port + "/ObjectService?wsdl").toURL();
+            var client = Service.create(wsdl, new QName(ObjectService.NAMESPACE, "ObjectService"))
+                    .getPort(new QName(ObjectService.NAMESPACE, "ObjectServicePort"),
+                            ObjectService.class);
+
+            ProductY received = client.requestProductY("B21DCCN001", "OBJ001");
+            assertThat(received.getName()).isEqualTo("Laptop");
+            assertThat(received.getPrice()).isEqualTo(1000);
+            received.setFinalPrice(1045);
+            assertThat(client.submitProductY("B21DCCN001", "OBJ001", received)).isEqualTo("AC");
+            assertThat(client.requestListCustomer("B21DCCN001", "OBJ002"))
+                    .singleElement().satisfies(value -> {
+                        assertThat(value.getCustomerId()).isEqualTo("HC700");
+                        assertThat(value.getTotalSpent()).isEqualTo(9000);
+                    });
         } finally { lifecycle.stop(); }
     }
 

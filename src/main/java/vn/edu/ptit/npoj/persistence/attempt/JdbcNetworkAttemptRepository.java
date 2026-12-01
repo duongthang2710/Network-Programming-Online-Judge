@@ -201,6 +201,13 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
     public Optional<NetworkAttemptSnapshot> findAwaitingByCredentials(
             String studentCode, String qCodeHash, ProtocolType protocolType
     ) {
+        return findAwaitingByCredentialsAny(studentCode, qCodeHash, Set.of(protocolType));
+    }
+
+    @Override
+    public Optional<NetworkAttemptSnapshot> findAwaitingByCredentialsAny(
+            String studentCode, String qCodeHash, Set<ProtocolType> protocolTypes
+    ) {
         return queryOne(
                 """
                 SELECT a.id, q.alias, q.protocol_type,
@@ -213,10 +220,10 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                 WHERE a.state = 'AWAITING_ANSWER'
                    AND u.student_code = :studentCode
                    AND a.runtime_qcode_hash = :qCodeHash
-                   AND q.protocol_type = :protocolType
+                   AND q.protocol_type IN (:protocolTypes)
                 """,
                 Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
-                        "protocolType", protocolType.name())
+                        "protocolTypes", protocolTypes.stream().map(Enum::name).toList())
         );
     }
 

@@ -32,5 +32,15 @@ public interface NetworkJudge {
             String studentCode, String qCode, String answer, ProtocolType protocolType
     );
 
+    default Verdict submitForCredentialsOneOf(
+            String studentCode, String qCode, String answer, Set<ProtocolType> protocolTypes
+    ) {
+        if (protocolTypes != null && protocolTypes.size() == 1) {
+            return submitForCredentials(studentCode, qCode, answer,
+                    protocolTypes.iterator().next());
+        }
+        throw new UnsupportedOperationException("Multiple protocols are not supported");
+    }
+
     void fail(UUID attemptId, Verdict verdict, String errorCode);
 }
