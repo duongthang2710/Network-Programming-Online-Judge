@@ -1,0 +1,216 @@
+(() => {
+    "use strict";
+
+    const state = { user: null, csrf: null, catalog: null, filters: { page: 0, size: 20 } };
+    const main = document.querySelector("#app-main");
+    const sessionActions = document.querySelector("#session-actions");
+    const toastRegion = document.querySelector("#toast-region");
+    let pollTimer = null;
+
+    const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
+    })[char]);
+
+    async function api(path, options = {}) {
+        const headers = new Headers(options.headers || {});
+        if (options.body && !(options.body instanceof FormData)) headers.set("Content-Type", "application/json");
+        if (options.method && !["GET", "HEAD"].includes(options.method.toUpperCase())) {
+            if (!state.csrf) await loadCsrf();
+            if (state.csrf) headers.set(state.csrf.headerName, state.csrf.token);
+        }
+        const response = await fetch(path, { credentials: "same-origin", ...options, headers });
+        if (response.status === 204) return null;
+        const contentType = response.headers.get("content-type") || "";
+        const payload = contentType.includes("json") ? await response.json() : await response.text();
+        if (!response.ok) {
+            const error = new Error(payload.message || payload.detail || `Yêu cầu thất bại (${response.status})`);
+            error.status = response.status;
+            error.code = payload.code;
+            throw error;
+        }
+        return payload;
+    }
+
+    async function loadCsrf() {
+        try { state.csrf = await api("/api/v1/auth/csrf"); } catch (_) { state.csrf = null; }
+    }
+
+    function toast(message, type = "info") {
+        const item = document.createElement("div");
+        item.className = `toast ${type}`;
+        item.textContent = message;
+        toastRegion.append(item);
+        setTimeout(() => item.remove(), 4200);
+    }
+
+    function route() {
+        const hash = location.hash || "#/catalog";
+        return hash.slice(2).split("/").filter(Boolean);
+    }
+
+    function setActiveNav(section) {
+        document.querySelectorAll("[data-nav]").forEach(link => {
+            if (link.dataset.nav === section) link.setAttribute("aria-current", "page");
+            else link.removeAttribute("aria-current");
+        });
+    }
+
+    function renderSession() {
+        if (!state.user) {
+            sessionActions.innerHTML = `<a class="button button-quiet" href="#/login">Đăng nhập</a>`;
+            return;
+        }
+        const initial = escapeHtml(state.user.displayName.trim().charAt(0).toUpperCase());
+        sessionActions.innerHTML = `<a class="user-chip" href="#/profile"><span class="avatar">${initial}</span><span><b>${escapeHtml(state.user.displayName)}</b><small>${escapeHtml(state.user.studentCode)}</small></span></a><button class="button button-quiet" id="logout-button">Thoát</button>`;
+        document.querySelector("#logout-button").addEventListener("click", logout);
+    }
+
+    async function logout() {
+        try {
+            await api("/api/v1/auth/logout", { method: "POST" });
+            state.user = null; state.csrf = null; renderSession();
+            toast("Đã đăng xuất"); location.hash = "#/catalog";
+        } catch (error) { toast(error.message, "error"); }
+    }
+
+    function homeView() {
+        setActiveNav("");
+        main.innerHTML = `<section class="hero"><div><p class="eyebrow">Network Programming · Online Judge</p><h1>Đừng chỉ đọc giao thức. Hãy gửi packet thật.</h1><p class="lede">Một phòng thực hành tập trung cho TCP, UDP, RMI, SOAP, REST và gRPC — tạo phiên, chạy client của bạn, nhận verdict ngay trên cùng một đường truyền.</p><div class="hero-actions"><a class="button button-primary" href="#/catalog">Mở danh sách bài</a><a class="button button-secondary" href="#/register">Tạo tài khoản</a></div></div><div class="protocol-board" aria-label="Mô phỏng đường đi của bài nộp"><header><span>LIVE TRACE / DEMO</span><span>TTL 05s</span></header><div class="packet-route"><span class="packet-node">CLIENT</span><i class="packet-wire"></i><span class="packet-node active">JUDGE</span><i class="packet-wire"></i><span class="packet-node">AC</span></div><div class="trace-log"><span>handshake: studentCode;qCode</span><span>challenge: protocol payload</span><span>verdict: accepted</span></div></div></section>`;
+    }
+
+    function authView(mode) {
+        setActiveNav("");
+        const register = mode === "register";
+        main.innerHTML = `<section class="auth-layout"><div><p class="eyebrow">${register ? "Khởi tạo định danh" : "Mở phiên thực hành"}</p><h1>${register ? "Tạo tài khoản sinh viên." : "Tiếp tục đường truyền."}</h1><p class="lede">${register ? "Mã sinh viên là định danh dùng trong mọi handshake với máy chấm." : "Đăng nhập để tạo qCode dùng một lần và theo dõi verdict."}</p><p class="auth-note">Mật khẩu chỉ dùng cho website. Client bài làm chỉ gửi mã sinh viên và qCode của phiên.</p></div><form class="form-panel" id="auth-form"><h2>${register ? "Đăng ký" : "Đăng nhập"}</h2>${register ? `<div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="displayName" autocomplete="name" minlength="2" maxlength="100" required></div>` : ""}<div class="field"><label for="studentCode">Mã sinh viên</label><input id="studentCode" name="studentCode" autocomplete="username" pattern="[A-Za-z0-9]{6,30}" required><small>6–30 ký tự chữ hoặc số.</small></div><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="8" maxlength="100" required></div><p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="button button-primary" type="submit">${register ? "Tạo tài khoản" : "Đăng nhập"}</button><a href="#/${register ? "login" : "register"}">${register ? "Đã có tài khoản" : "Đăng ký mới"}</a></div></form></section>`;
+        document.querySelector("#auth-form").addEventListener("submit", event => submitAuth(event, register));
+    }
+
+    async function submitAuth(event, register) {
+        event.preventDefault();
+        const form = event.currentTarget;
+        const button = form.querySelector("button");
+        const errorNode = form.querySelector("#form-error");
+        const data = Object.fromEntries(new FormData(form));
+        button.disabled = true; errorNode.textContent = "";
+        try {
+            if (register) await api("/api/v1/auth/register", { method: "POST", body: JSON.stringify(data) });
+            state.user = await api("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ studentCode: data.studentCode, password: data.password }) });
+            await loadCsrf(); renderSession(); toast(register ? "Tài khoản đã sẵn sàng" : "Đã đăng nhập");
+            location.hash = "#/catalog";
+        } catch (error) { errorNode.textContent = error.message; }
+        finally { button.disabled = false; }
+    }
+
+    async function catalogView() {
+        setActiveNav("catalog");
+        const query = new URLSearchParams();
+        Object.entries(state.filters).forEach(([key, value]) => { if (value !== "" && value != null) query.set(key, value); });
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Chọn đường truyền để luyện.</h1></div><p class="lede">Lọc theo giao thức hoặc độ khó. Mỗi lượt làm tạo một qCode riêng, có thời hạn.</p></div><form class="catalog-toolbar" id="catalog-filter"><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword || "")}" placeholder="Tìm mã hoặc tên bài…" aria-label="Từ khóa"><select name="protocolType" aria-label="Giao thức"><option value="">Mọi giao thức</option>${["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"].map(p => `<option ${state.filters.protocolType === p ? "selected" : ""}>${p}</option>`).join("")}</select><select name="level" aria-label="Độ khó"><option value="">Mọi độ khó</option>${["EASY","MEDIUM","HARD"].map(v => `<option ${state.filters.level === v ? "selected" : ""}>${v}</option>`).join("")}</select><button class="button button-primary">Lọc bài</button></form><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
+        document.querySelector("#catalog-filter").addEventListener("submit", event => {
+            event.preventDefault(); state.filters = { ...state.filters, ...Object.fromEntries(new FormData(event.currentTarget)), page: 0 }; catalogView();
+        });
+        try { state.catalog = await api(`/api/v1/questions?${query}`); renderCatalogResults(); }
+        catch (error) { document.querySelector("#catalog-results").innerHTML = `<div class="empty-state"><h3>Chưa tải được danh sách</h3><p>${escapeHtml(error.message)}</p><button class="button button-secondary" id="retry-catalog">Thử lại</button></div>`; document.querySelector("#retry-catalog").onclick = catalogView; }
+    }
+
+    function renderCatalogResults() {
+        const result = state.catalog;
+        const target = document.querySelector("#catalog-results");
+        if (!result.content.length) { target.innerHTML = `<div class="empty-state"><h3>Không có bài phù hợp</h3><p>Đổi từ khóa hoặc bỏ bớt bộ lọc để mở rộng kết quả.</p></div>`; return; }
+        target.innerHTML = result.content.map(q => `<a class="question-row" href="#/questions/${encodeURIComponent(q.alias)}"><span class="question-alias">${escapeHtml(q.alias)}</span><span class="question-title">${escapeHtml(q.title)}</span><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="row-arrow" aria-hidden="true">→</span></a>`).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} bài</span><div><button class="button button-secondary" data-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
+        target.querySelectorAll("[data-page]").forEach(button => button.onclick = () => { state.filters.page = Number(button.dataset.page); catalogView(); window.scrollTo({ top: 0 }); });
+    }
+
+    function sanitizedStatement(html) {
+        const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+        doc.querySelectorAll("script,style,iframe,object,embed,form,link,meta").forEach(node => node.remove());
+        doc.querySelectorAll("*").forEach(node => [...node.attributes].forEach(attribute => {
+            const name = attribute.name.toLowerCase(); const value = attribute.value.trim().toLowerCase();
+            if (name.startsWith("on") || (name === "href" && value.startsWith("javascript:"))) node.removeAttribute(attribute.name);
+        }));
+        return doc.body.innerHTML;
+    }
+
+    async function questionView(alias) {
+        setActiveNav("catalog");
+        main.innerHTML = `<section class="boot-state"><span class="packet-loader"></span><p>Đang đọc đề…</p></section>`;
+        try {
+            const q = await api(`/api/v1/questions/${encodeURIComponent(alias)}`);
+            main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section><h3>Bắt đầu phiên</h3><p>Máy chấm tạo qCode dùng một lần và giữ phiên trong 10 phút.</p><button class="button button-primary" id="start-attempt">${state.user ? "Tạo qCode" : "Đăng nhập để làm bài"}</button></section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div>`;
+            document.querySelector("#start-attempt").onclick = () => state.user ? startAttempt(q) : (location.hash = "#/login");
+        } catch (error) { errorView("Không mở được đề bài", error.message); }
+    }
+
+    async function startAttempt(question) {
+        const button = document.querySelector("#start-attempt"); button.disabled = true;
+        try {
+            const attempt = await api("/api/v1/attempts", { method: "POST", body: JSON.stringify({ questionAlias: question.alias }) });
+            sessionStorage.setItem(`attempt:${attempt.id}`, JSON.stringify({ ...attempt, alias: question.alias, protocolType: question.protocolType, title: question.title }));
+            location.hash = `#/attempts/${attempt.id}`;
+        } catch (error) { toast(error.message, "error"); button.disabled = false; }
+    }
+
+    function attemptView(id) {
+        setActiveNav("attempts");
+        const saved = JSON.parse(sessionStorage.getItem(`attempt:${id}`) || "null");
+        if (!state.user) { location.hash = "#/login"; return; }
+        if (!saved) { errorView("Không tìm thấy thông tin kết nối", "Mở lượt làm từ trang chi tiết bài để nhận lại qCode."); return; }
+        const protocol = saved.protocolType || "NETWORK";
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(saved.alias)} · phiên đang chạy</p><h1>${escapeHtml(saved.title || "Lượt làm bài")}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="attempt-panel"><div class="status-line"><i class="status-dot" id="attempt-dot"></i><b id="attempt-status">Chờ client kết nối</b></div><div class="attempt-route"><p class="eyebrow">Packet route</p><div class="packet-route"><span class="packet-node">CLIENT</span><i class="packet-wire"></i><span class="packet-node active">${escapeHtml(protocol.split("_")[0])}</span><i class="packet-wire"></i><span class="packet-node">JUDGE</span></div></div><h3>qCode dùng cho phiên này</h3><code class="attempt-code" id="runtime-code">${escapeHtml(saved.runtimeQCode)}</code><button class="button button-secondary" id="copy-code">Sao chép qCode</button><p>Dùng mã sinh viên <strong>${escapeHtml(state.user.studentCode)}</strong> và qCode trên trong handshake của client. Không tải lại hoặc chia sẻ qCode này.</p><p class="form-error" id="attempt-error"></p></div></section>`;
+        document.querySelector("#copy-code").onclick = async () => { await navigator.clipboard.writeText(saved.runtimeQCode); toast("Đã sao chép qCode"); };
+        updateCountdown(saved.deadlineAt); pollAttempt(id, saved.deadlineAt);
+    }
+
+    function updateCountdown(deadline) {
+        const node = document.querySelector("#countdown"); if (!node) return;
+        const seconds = Math.max(0, Math.floor((new Date(deadline).getTime() - Date.now()) / 1000));
+        node.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+    }
+
+    async function pollAttempt(id, deadline) {
+        clearTimeout(pollTimer); updateCountdown(deadline);
+        try {
+            const attempt = await api(`/api/v1/attempts/${encodeURIComponent(id)}`);
+            const status = document.querySelector("#attempt-status"); const dot = document.querySelector("#attempt-dot");
+            if (!status || !dot) return;
+            if (["FINISHED", "EXPIRED", "FAILED"].includes(attempt.state)) {
+                status.textContent = attempt.verdict ? `Verdict: ${attempt.verdict}` : `Phiên ${attempt.state.toLowerCase()}`;
+                dot.classList.add(attempt.verdict === "ACCEPTED" ? "done" : "failed"); return;
+            }
+            status.textContent = attempt.state === "CLAIMED" ? "Client đã kết nối — đang chờ kết quả" : "Chờ client kết nối";
+            pollTimer = setTimeout(() => pollAttempt(id, deadline), 1500);
+        } catch (error) { const node = document.querySelector("#attempt-error"); if (node) node.textContent = error.message; }
+    }
+
+    function placeholderView(section, title, copy) {
+        setActiveNav(section);
+        main.innerHTML = `<section><p class="eyebrow">Phase 7 · đang mở rộng</p><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(copy)}</p><div class="empty-state" style="margin-top:2rem"><h3>Chưa có dữ liệu hiển thị</h3><p>Chức năng này sẽ dùng cùng phiên đăng nhập và không làm gián đoạn lượt đang chạy.</p><a class="button button-primary" href="#/catalog">Chọn bài luyện</a></div></section>`;
+    }
+
+    function errorView(title, message) {
+        main.innerHTML = `<section class="empty-state"><p class="eyebrow">Không hoàn tất đường truyền</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><a class="button button-primary" href="#/catalog">Về danh sách bài</a></section>`;
+    }
+
+    async function render() {
+        clearTimeout(pollTimer);
+        const [section, id] = route();
+        if (section === "home") homeView();
+        else if (section === "login" || section === "register") authView(section);
+        else if (section === "questions" && id) await questionView(decodeURIComponent(id));
+        else if (section === "attempts" && id) attemptView(id);
+        else if (section === "attempts") placeholderView("attempts", "Lượt làm gần đây", "Theo dõi các phiên đã kết thúc và mở lại chi tiết verdict.");
+        else if (section === "exams") placeholderView("exams", "Thi thử theo nhịp thật", "Bộ đề có đồng hồ chung, điểm tổng và chính sách xem lại rõ ràng.");
+        else await catalogView();
+        main.focus({ preventScroll: true });
+    }
+
+    async function initialize() {
+        try { state.user = await api("/api/v1/auth/me"); await loadCsrf(); } catch (_) { state.user = null; }
+        renderSession();
+        try { await api("/api/v1/system/info"); document.querySelector("#system-status").classList.add("online"); document.querySelector("#system-status").lastChild.textContent = " máy chấm sẵn sàng"; } catch (_) { document.querySelector("#system-status").lastChild.textContent = " máy chấm chưa phản hồi"; }
+        await render();
+    }
+
+    window.addEventListener("hashchange", render);
+    initialize();
+})();
