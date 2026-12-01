@@ -92,10 +92,14 @@ Trạng thái: hoàn thành.
 
 ## Phase 7 — Website, admin và thi thử
 
+Trạng thái: hoàn thành.
+
 - UI catalog, progress, history và live result polling.
 - Admin preview/version/publish.
 - Exam templates, timer, scoring và review policy.
-- Quality gate: luồng người dùng/admin/exam end-to-end, không lộ đáp án.
+- Quality gate: website shell public nhưng API phiên/admin vẫn có RBAC + CSRF; CSP và
+  sanitizer bảo vệ statement HTML; qCode rõ chỉ tồn tại trong phiên trình duyệt ngay sau
+  khi tạo; Maven verification thành công.
 
 ## Phase 8 — Hardening và AWS production
 

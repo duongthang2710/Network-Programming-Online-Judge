@@ -88,6 +88,10 @@ toàn bộ protocol family. Các object legacy dùng public artifact tương đ�
 chép model riêng từ ngân hàng. Xem quality gate tại
 [`docs/PHASE_6B.md`](docs/PHASE_6B.md) và [`docs/PHASE_6C.md`](docs/PHASE_6C.md).
 
+Phase 7 bổ sung website tại `/`: auth, catalog, chi tiết đề, qCode/live verdict, lịch sử,
+admin version/publish và thi thử có deadline/scoring. Website là static SPA do Spring Boot
+phục vụ nên không cần Node.js khi build/deploy. Xem [`docs/PHASE_7.md`](docs/PHASE_7.md).
+
 Chạy đầy đủ kiểm thử:
 
 ```powershell
