@@ -88,6 +88,14 @@ public class SecurityConfiguration {
                                 "ACCESS_DENIED",
                                 "You do not have permission to perform this action",
                                 request.getRequestURI())))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(
+                                "default-src 'self'; script-src 'self'; style-src 'self'; "
+                                        + "img-src 'self' data: https:; connect-src 'self'; "
+                                        + "font-src 'self'; object-src 'none'; frame-src 'none'; "
+                                        + "base-uri 'self'; form-action 'self'"))
+                        .referrerPolicy(referrer -> referrer.policy(
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
                 .logout(logout -> logout
                         .logoutUrl("/api/v1/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->
