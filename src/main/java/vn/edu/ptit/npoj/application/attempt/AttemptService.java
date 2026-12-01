@@ -10,6 +10,7 @@ import vn.edu.ptit.npoj.application.question.QuestionCatalogService;
 import vn.edu.ptit.npoj.config.AttemptProperties;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
+import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.question.QuestionSupportStatus;
 import vn.edu.ptit.npoj.web.error.ApiException;
@@ -94,5 +95,9 @@ public class AttemptService {
                 "ATTEMPT_NOT_FOUND",
                 "Attempt does not exist"
         ));
+    }
+
+    public AttemptHistoryPage history(UUID userId, int page, int size) {
+        return repository.findHistoryByUserId(userId, page, size);
     }
 }

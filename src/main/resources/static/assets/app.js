@@ -156,8 +156,10 @@
         if (!state.user) { location.hash = "#/login"; return; }
         if (!saved) { errorView("Không tìm thấy thông tin kết nối", "Mở lượt làm từ trang chi tiết bài để nhận lại qCode."); return; }
         const protocol = saved.protocolType || "NETWORK";
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(saved.alias)} · phiên đang chạy</p><h1>${escapeHtml(saved.title || "Lượt làm bài")}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="attempt-panel"><div class="status-line"><i class="status-dot" id="attempt-dot"></i><b id="attempt-status">Chờ client kết nối</b></div><div class="attempt-route"><p class="eyebrow">Packet route</p><div class="packet-route"><span class="packet-node">CLIENT</span><i class="packet-wire"></i><span class="packet-node active">${escapeHtml(protocol.split("_")[0])}</span><i class="packet-wire"></i><span class="packet-node">JUDGE</span></div></div><h3>qCode dùng cho phiên này</h3><code class="attempt-code" id="runtime-code">${escapeHtml(saved.runtimeQCode)}</code><button class="button button-secondary" id="copy-code">Sao chép qCode</button><p>Dùng mã sinh viên <strong>${escapeHtml(state.user.studentCode)}</strong> và qCode trên trong handshake của client. Không tải lại hoặc chia sẻ qCode này.</p><p class="form-error" id="attempt-error"></p></div></section>`;
-        document.querySelector("#copy-code").onclick = async () => { await navigator.clipboard.writeText(saved.runtimeQCode); toast("Đã sao chép qCode"); };
+        const codePanel = saved.runtimeQCode ? `<h3>qCode dùng cho phiên này</h3><code class="attempt-code" id="runtime-code">${escapeHtml(saved.runtimeQCode)}</code><button class="button button-secondary" id="copy-code">Sao chép qCode</button><p>Dùng mã sinh viên <strong>${escapeHtml(state.user.studentCode)}</strong> và qCode trên trong handshake của client. Không tải lại hoặc chia sẻ qCode này.</p>` : `<h3>qCode đã được xóa khỏi trình duyệt</h3><p>Vì lý do an toàn, qCode chỉ hiển thị ngay sau khi tạo phiên và không thể khôi phục từ lịch sử.</p>`;
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(saved.alias)} · chi tiết phiên</p><h1>${escapeHtml(saved.title || "Lượt làm bài")}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="attempt-panel"><div class="status-line"><i class="status-dot" id="attempt-dot"></i><b id="attempt-status">Đang đọc trạng thái</b></div><div class="attempt-route"><p class="eyebrow">Packet route</p><div class="packet-route"><span class="packet-node">CLIENT</span><i class="packet-wire"></i><span class="packet-node active">${escapeHtml(protocol.split("_")[0])}</span><i class="packet-wire"></i><span class="packet-node">JUDGE</span></div></div>${codePanel}<p class="form-error" id="attempt-error"></p></div></section>`;
+        const copyButton = document.querySelector("#copy-code");
+        if (copyButton) copyButton.onclick = async () => { await navigator.clipboard.writeText(saved.runtimeQCode); toast("Đã sao chép qCode"); };
         updateCountdown(saved.deadlineAt); pollAttempt(id, saved.deadlineAt);
     }
 
@@ -173,11 +175,11 @@
             const attempt = await api(`/api/v1/attempts/${encodeURIComponent(id)}`);
             const status = document.querySelector("#attempt-status"); const dot = document.querySelector("#attempt-dot");
             if (!status || !dot) return;
-            if (["FINISHED", "EXPIRED", "FAILED"].includes(attempt.state)) {
+            if (attempt.state === "CLOSED") {
                 status.textContent = attempt.verdict ? `Verdict: ${attempt.verdict}` : `Phiên ${attempt.state.toLowerCase()}`;
                 dot.classList.add(attempt.verdict === "ACCEPTED" ? "done" : "failed"); return;
             }
-            status.textContent = attempt.state === "CLAIMED" ? "Client đã kết nối — đang chờ kết quả" : "Chờ client kết nối";
+            status.textContent = attempt.state === "CLIENT_IDENTIFIED" ? "Client đã kết nối — đang chờ kết quả" : "Chờ client kết nối";
             pollTimer = setTimeout(() => pollAttempt(id, deadline), 1500);
         } catch (error) { const node = document.querySelector("#attempt-error"); if (node) node.textContent = error.message; }
     }
@@ -185,6 +187,23 @@
     function placeholderView(section, title, copy) {
         setActiveNav(section);
         main.innerHTML = `<section><p class="eyebrow">Phase 7 · đang mở rộng</p><h1>${escapeHtml(title)}</h1><p class="lede">${escapeHtml(copy)}</p><div class="empty-state" style="margin-top:2rem"><h3>Chưa có dữ liệu hiển thị</h3><p>Chức năng này sẽ dùng cùng phiên đăng nhập và không làm gián đoạn lượt đang chạy.</p><a class="button button-primary" href="#/catalog">Chọn bài luyện</a></div></section>`;
+    }
+
+    async function attemptHistoryView(page = 0) {
+        setActiveNav("attempts");
+        if (!state.user) { location.hash = "#/login"; return; }
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Nhật ký cá nhân</p><h1>Lượt làm gần đây</h1></div><p class="lede">Verdict và trạng thái của từng qCode, chỉ hiển thị cho tài khoản hiện tại.</p></div><div id="attempt-history" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
+        try {
+            const result = await api(`/api/v1/attempts?page=${page}&size=20`);
+            const target = document.querySelector("#attempt-history");
+            if (!result.content.length) { target.innerHTML = `<div class="empty-state"><h3>Chưa có lượt làm</h3><p>Mở một bài luyện và tạo qCode đầu tiên.</p><a class="button button-primary" href="#/catalog">Chọn bài</a></div>`; return; }
+            target.innerHTML = result.content.map(item => `<a class="question-row" data-history-id="${item.id}" href="#/attempts/${item.id}"><span class="question-alias">${escapeHtml(item.questionAlias)}</span><span class="question-title">${escapeHtml(item.questionTitle)}</span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="level-tag" data-level="${item.verdict === "ACCEPTED" ? "EASY" : item.verdict ? "HARD" : ""}">${escapeHtml(item.verdict || item.state)}</span><span class="row-arrow">→</span></a>`).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} lượt</span><div><button class="button button-secondary" data-history-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-history-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
+            target.querySelectorAll("[data-history-id]").forEach(link => link.onclick = () => {
+                const item = result.content.find(candidate => candidate.id === link.dataset.historyId);
+                sessionStorage.setItem(`attempt:${item.id}`, JSON.stringify({ ...item, alias: item.questionAlias, title: item.questionTitle }));
+            });
+            target.querySelectorAll("[data-history-page]").forEach(button => button.onclick = () => attemptHistoryView(Number(button.dataset.historyPage)));
+        } catch (error) { errorView("Không tải được lịch sử", error.message); }
     }
 
     function errorView(title, message) {
@@ -198,7 +217,7 @@
         else if (section === "login" || section === "register") authView(section);
         else if (section === "questions" && id) await questionView(decodeURIComponent(id));
         else if (section === "attempts" && id) attemptView(id);
-        else if (section === "attempts") placeholderView("attempts", "Lượt làm gần đây", "Theo dõi các phiên đã kết thúc và mở lại chi tiết verdict.");
+        else if (section === "attempts") await attemptHistoryView();
         else if (section === "exams") placeholderView("exams", "Thi thử theo nhịp thật", "Bộ đề có đồng hồ chung, điểm tổng và chính sách xem lại rõ ràng.");
         else await catalogView();
         main.focus({ preventScroll: true });

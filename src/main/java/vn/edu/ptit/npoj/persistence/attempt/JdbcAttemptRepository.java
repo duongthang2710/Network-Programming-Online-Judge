@@ -13,9 +13,12 @@ import java.util.UUID;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
+import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryItem;
+import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 @Repository
 public class JdbcAttemptRepository implements AttemptRepository {
@@ -94,6 +97,35 @@ public class JdbcAttemptRepository implements AttemptRepository {
     }
 
     @Override
+    public AttemptHistoryPage findHistoryByUserId(UUID userId, int page, int size) {
+        Map<String, Object> parameters = Map.of(
+                "userId", userId,
+                "limit", size,
+                "offset", (long) page * size
+        );
+        List<AttemptHistoryItem> content = jdbcTemplate.query(
+                """
+                SELECT a.id, q.alias, q.title, q.protocol_type, a.state, a.verdict,
+                       a.started_at, a.deadline_at, a.finished_at
+                FROM attempt a
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE a.user_id = :userId
+                ORDER BY a.started_at DESC, a.id DESC
+                LIMIT :limit OFFSET :offset
+                """,
+                parameters,
+                (resultSet, rowNumber) -> historyItem(resultSet)
+        );
+        Long total = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM attempt WHERE user_id = :userId",
+                Map.of("userId", userId),
+                Long.class
+        );
+        return new AttemptHistoryPage(content, page, size, total == null ? 0 : total);
+    }
+
+    @Override
     public Optional<Attempt> claimByStudentCodeAndQCodeHash(
             String studentCode,
             String qCodeHash,
@@ -153,6 +185,22 @@ public class JdbcAttemptRepository implements AttemptRepository {
                 resultSet.getObject("deadline_at", OffsetDateTime.class).toInstant(),
                 finishedAt == null ? null : finishedAt.toInstant(),
                 resultSet.getInt("version")
+        );
+    }
+
+    private AttemptHistoryItem historyItem(ResultSet resultSet) throws SQLException {
+        String verdict = resultSet.getString("verdict");
+        OffsetDateTime finishedAt = resultSet.getObject("finished_at", OffsetDateTime.class);
+        return new AttemptHistoryItem(
+                resultSet.getObject("id", UUID.class),
+                resultSet.getString("alias"),
+                resultSet.getString("title"),
+                ProtocolType.valueOf(resultSet.getString("protocol_type")),
+                AttemptState.valueOf(resultSet.getString("state")),
+                verdict == null ? null : Verdict.valueOf(verdict),
+                resultSet.getObject("started_at", OffsetDateTime.class).toInstant(),
+                resultSet.getObject("deadline_at", OffsetDateTime.class).toInstant(),
+                finishedAt == null ? null : finishedAt.toInstant()
         );
     }
 

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.question.QuestionCatalogService;
 import vn.edu.ptit.npoj.config.AttemptProperties;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
+import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.question.QuestionDetail;
@@ -56,5 +57,23 @@ class AttemptServiceTest {
         assertThat(result.attempt().state()).isEqualTo(AttemptState.TOKEN_ISSUED);
         assertThat(result.attempt().deadlineAt()).isEqualTo(now.plus(Duration.ofMinutes(10)));
         verify(creationService).createWithEvent(result.attempt(), now);
+    }
+
+    @Test
+    void delegatesHistoryPaginationWithinCurrentUserScope() {
+        var catalog = mock(QuestionCatalogService.class);
+        var repository = mock(AttemptRepository.class);
+        var creationService = mock(AttemptCreationService.class);
+        var generator = mock(RuntimeQCodeGenerator.class);
+        var userId = UUID.randomUUID();
+        var expected = new AttemptHistoryPage(java.util.List.of(), 2, 10, 0);
+        when(repository.findHistoryByUserId(userId, 2, 10)).thenReturn(expected);
+        var service = new AttemptService(
+                catalog, repository, creationService, generator, new RuntimeQCodeHasher(),
+                new AttemptProperties(Duration.ofMinutes(10), Duration.ofSeconds(30)),
+                Clock.systemUTC());
+
+        assertThat(service.history(userId, 2, 10)).isSameAs(expected);
+        verify(repository).findHistoryByUserId(userId, 2, 10);
     }
 }

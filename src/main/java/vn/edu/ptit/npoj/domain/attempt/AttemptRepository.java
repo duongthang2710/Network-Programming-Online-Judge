@@ -13,6 +13,8 @@ public interface AttemptRepository {
 
     Optional<Attempt> findByIdAndUserId(UUID attemptId, UUID userId);
 
+    AttemptHistoryPage findHistoryByUserId(UUID userId, int page, int size);
+
     Optional<Attempt> claimByStudentCodeAndQCodeHash(
             String studentCode,
             String qCodeHash,
