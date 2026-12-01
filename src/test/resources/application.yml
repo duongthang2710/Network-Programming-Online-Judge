@@ -26,4 +26,9 @@ app:
     tcp-character-port: 2208
     udp-data-port: 2207
     udp-string-port: 2208
+  grpc:
+    enabled: false
+    bind-address: 127.0.0.1
+    port: 2240
+    max-inbound-bytes: 65536
 

@@ -9,6 +9,8 @@ import org.springframework.stereotype.Service;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.web.error.ApiException;
+import org.springframework.http.HttpStatus;
 
 @Service
 public class RestJudgeFacade {
@@ -56,7 +58,8 @@ public class RestJudgeFacade {
 
     static JsonNode required(JsonNode object, String field) {
         JsonNode value = object == null ? null : object.get(field);
-        if (value == null || value.isNull()) throw new IllegalArgumentException("Missing answer." + field);
+        if (value == null || value.isNull()) throw new ApiException(
+                HttpStatus.BAD_REQUEST, "INVALID_REST_ANSWER", "Missing answer." + field);
         return value;
     }
 }

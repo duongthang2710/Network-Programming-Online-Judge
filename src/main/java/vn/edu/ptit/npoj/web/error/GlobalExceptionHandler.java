@@ -14,6 +14,7 @@ import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import vn.edu.ptit.npoj.application.network.NetworkJudgeException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -32,6 +33,14 @@ public class GlobalExceptionHandler {
                 request.getRequestURI(),
                 Map.of()
         );
+    }
+
+    @ExceptionHandler(NetworkJudgeException.class)
+    ResponseEntity<ApiErrorResponse> handleNetworkJudgeException(
+            NetworkJudgeException exception, HttpServletRequest request
+    ) {
+        return response(HttpStatus.BAD_REQUEST, exception.code(), exception.getMessage(),
+                request.getRequestURI(), Map.of());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

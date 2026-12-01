@@ -69,12 +69,13 @@ public class NetworkJudgeService implements NetworkJudge {
                     ? ""
                     : studentCode.trim().toUpperCase(Locale.ROOT);
             String normalizedQCode = qCode == null ? "" : qCode.trim();
-            var reusable = networkRepository.findReusableChallengeAny(
-                    normalizedStudentCode,
-                    qCodeHasher.hash(normalizedQCode),
-                    protocolTypes,
-                    clock.instant()
-            );
+            String qCodeHash = qCodeHasher.hash(normalizedQCode);
+            var reusable = protocolTypes.size() == 1
+                    ? networkRepository.findReusableChallenge(
+                            normalizedStudentCode, qCodeHash,
+                            protocolTypes.iterator().next(), clock.instant())
+                    : networkRepository.findReusableChallengeAny(
+                            normalizedStudentCode, qCodeHash, protocolTypes, clock.instant());
             if (reusable.isPresent()) {
                 var existing = reusable.orElseThrow();
                 return new NetworkChallenge(

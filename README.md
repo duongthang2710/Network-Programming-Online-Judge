@@ -58,12 +58,16 @@ docker compose -f compose.yml -f compose.network.yml up --build
 - TCP framed NIO tại cổng `2211`, frame int32 big-endian + UTF-8 có giới hạn kích thước.
 - RMI Byte Registry `1099`, remote object `1098`, binding `RMIByteService`.
 - SOAP Data tại `http://localhost:2221/DataService?wsdl`.
+- REST judge tại cổng `2230`: Data, Character, Object, Method, Header và Path.
+- gRPC plaintext tại cổng `2240`: `JudgeService` generic và `TypedJudgeService`.
+- MIXED secondary UDP `2250`, TCP `2251`; primary qua RMI hoặc SOAP coordinator.
 
 Mọi listener áp dụng timeout, payload cap và giới hạn số phiên đồng thời. TCP dùng virtual threads sau semaphore; UDP dùng request ID hai pha và trả lại cùng challenge khi phase-one datagram bị gửi lặp trước deadline. Không listener nào log runtime qCode hoặc expected answer.
 
 Sau `./mvnw.cmd package`, contract dành cho client nằm tại
 `target/network-programming-online-judge-0.1.0-SNAPSHOT-contracts.jar`. Artifact này được
-sinh từ cùng source of truth với server và chỉ chứa các package công khai `TCP`, `UDP`, `RMI`, `SOAP`.
+sinh từ cùng source of truth với server và chỉ chứa các package công khai
+`TCP`, `UDP`, `RMI`, `SOAP`, `GRPC`, `MIXED`.
 
 Chạy đầy đủ kiểm thử:
 

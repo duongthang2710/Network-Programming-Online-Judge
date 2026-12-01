@@ -15,3 +15,7 @@ services:
       - "${RMI_OBJECT_HOST_PORT:-1098}:1098/tcp"
       - "${RMI_REGISTRY_HOST_PORT:-1099}:1099/tcp"
       - "${SOAP_HOST_PORT:-2221}:2221/tcp"
+      - "${REST_HOST_PORT:-2230}:2230/tcp"
+      - "${GRPC_HOST_PORT:-2240}:2240/tcp"
+      - "${MIXED_UDP_HOST_PORT:-2250}:2250/udp"
+      - "${MIXED_TCP_HOST_PORT:-2251}:2251/tcp"

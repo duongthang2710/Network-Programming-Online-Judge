@@ -32,7 +32,7 @@ class GrpcServerLifecycleTest {
                 .thenReturn(new NetworkChallenge(UUID.randomUUID(), "Rq3dE7xY", "1,2,3,4", ProtocolType.GRPC_DATA));
         when(judge.submitCorrelatedOneOf(org.mockito.ArgumentMatchers.eq("B21DCCN001"), org.mockito.ArgumentMatchers.eq("Ab3dE7xY"), org.mockito.ArgumentMatchers.eq("Rq3dE7xY"), org.mockito.ArgumentMatchers.eq("10"), anySet()))
                 .thenReturn(Verdict.ACCEPTED);
-        var lifecycle = new GrpcServerLifecycle(new GrpcProperties(true, "127.0.0.1", 0),
+        var lifecycle = new GrpcServerLifecycle(new GrpcProperties(true, "127.0.0.1", 0, 65_536),
                 new GrpcJudgeService(judge), new GrpcTypedJudgeService(judge, JsonMapper.builder().build()));
         lifecycle.start();
         var channel = ManagedChannelBuilder.forAddress("127.0.0.1", lifecycle.boundPort()).usePlaintext().build();
@@ -58,7 +58,7 @@ class GrpcServerLifecycleTest {
                 .thenReturn(new NetworkChallenge(UUID.randomUUID(), "Rq3dE7xY", payload, ProtocolType.GRPC_OBJECT));
         when(judge.submitCorrelatedOneOf(org.mockito.ArgumentMatchers.eq("B21DCCN001"), org.mockito.ArgumentMatchers.eq("Ab3dE7xY"), org.mockito.ArgumentMatchers.eq("Rq3dE7xY"), org.mockito.ArgumentMatchers.eq("false|SWE201|0.00"), anySet()))
                 .thenReturn(Verdict.ACCEPTED);
-        var lifecycle = new GrpcServerLifecycle(new GrpcProperties(true, "127.0.0.1", 0),
+        var lifecycle = new GrpcServerLifecycle(new GrpcProperties(true, "127.0.0.1", 0, 65_536),
                 new GrpcJudgeService(judge), new GrpcTypedJudgeService(judge, JsonMapper.builder().build()));
         lifecycle.start();
         var channel = ManagedChannelBuilder.forAddress("127.0.0.1", lifecycle.boundPort()).usePlaintext().build();

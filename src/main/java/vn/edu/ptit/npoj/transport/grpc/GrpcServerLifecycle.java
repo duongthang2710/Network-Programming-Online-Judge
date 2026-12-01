@@ -29,6 +29,7 @@ public class GrpcServerLifecycle implements SmartLifecycle {
         if (!properties.enabled() || running.get()) return;
         try {
             server = NettyServerBuilder.forAddress(new InetSocketAddress(properties.bindAddress(), properties.port()))
+                    .maxInboundMessageSize(properties.maxInboundBytes())
                     .addService(genericService).addService(typedService).build().start();
             running.set(true);
         } catch (java.io.IOException exception) {
