@@ -60,9 +60,10 @@ docker compose -f compose.yml -f compose.network.yml up --build
 - TCP/UDP Object tại cổng `2209`, contract `TCP.Product` và `UDP.Employee` có allow-list.
 - TCP GZIP tại cổng `2210`, dùng một GZIP member cho mỗi chiều trong cả phiên.
 - TCP framed NIO tại cổng `2211`, frame int32 big-endian + UTF-8 có giới hạn kích thước.
-- RMI Byte Registry `1099`, remote object `1098`, binding `RMIByteService`.
-- SOAP Data tại `http://localhost:2221/DataService?wsdl`; SOAP primary của workflow
-  MIXED tại `http://localhost:2221/MixedProductService?wsdl`.
+- RMI Registry `1099`, remote object `1098`; bindings `RMIByteService`,
+  `RMIDataService`, `RMICharacterService`, `RMIObjectService` và hai binding MIXED.
+- SOAP tại `http://localhost:2221`: `DataService`, `CharacterService`, `ObjectService`
+  và `MixedProductService` (thêm `?wsdl` để lấy contract).
 - REST judge tại cổng `2230`: Data, Character, Object, Method, Header và Path.
 - gRPC plaintext tại cổng `2240`: `JudgeService` generic và `TypedJudgeService`.
 - MIXED secondary UDP `2250`, TCP `2251`; primary qua RMI hoặc SOAP/WSDL endpoint.
@@ -78,6 +79,10 @@ Sau `./mvnw.cmd package`, contract dành cho client nằm tại
 `target/network-programming-online-judge-0.1.0-SNAPSHOT-contracts.jar`. Artifact này được
 sinh từ cùng source of truth với server và chỉ chứa các package công khai
 `TCP`, `UDP`, `RMI`, `SOAP`, `GRPC`, `MIXED`.
+
+Phase 6 được chốt theo ba mốc lớn: 6A xây engine/manifest/public contracts; 6B triển
+khai bộ alias `Q*`; 6C hoàn thiện tương thích `JNP-*`. Ngân hàng đề và coverage
+manifest thực tế vẫn chỉ tồn tại trong volume riêng tư, không nằm trong artifact Git.
 
 Chạy đầy đủ kiểm thử:
 

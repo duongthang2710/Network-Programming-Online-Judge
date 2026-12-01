@@ -56,10 +56,35 @@ Trạng thái: hoàn thành.
 
 Trạng thái: đang triển khai.
 
-- Generator, validator, comparator và codec dùng chung.
-- Implement toàn bộ question manifests/handlers.
+Phase này được chia thành ba mốc lớn để mỗi mốc vẫn có quality gate và lịch sử commit
+độc lập, nhưng không làm tăng số phase cấp cao của dự án.
+
+### Phase 6A — Engine, manifest và public contracts
+
+Trạng thái: hoàn thành.
+
+- Declarative handler, comparator, seed mixer và các oracle số học/text/crypto/graph.
+- Coverage manifest riêng tư, bootstrap, audit và runtime loading theo checksum.
+- Mở rộng các handler đại diện cho nhóm TCP/UDP cốt lõi.
+- Đủ public service families cho RMI Data/Character/Object và SOAP Character/Object.
+- Quality gate: deterministic/property/reference tests; RMI registry/stub và SOAP client
+  được tạo trực tiếp từ WSDL; contract artifact không chứa ngân hàng đề.
+
+### Phase 6B — Bộ alias hiện đại `Q*`
+
+Trạng thái: chưa bắt đầu.
+
+- Implement generator/validator cho các alias hiện đại theo từng protocol family.
+- Mutant tests và compatibility tests cho các contract được công bố.
+
+### Phase 6C — Bộ alias tương thích `JNP-*`
+
+Trạng thái: chưa bắt đầu.
+
+- Hoàn thiện các operation/model cũ còn lại và mapping tương thích.
 - Decision packets cho mâu thuẫn nội dung câu hỏi.
-- Quality gate: mọi alias đạt `SUPPORTED`, đủ property/reference/mutant/concurrency tests.
+- Quality gate cuối Phase 6: mọi alias đạt `SUPPORTED`, đủ
+  property/reference/mutant/concurrency tests.
 
 ## Phase 7 — Website, admin và thi thử
 
