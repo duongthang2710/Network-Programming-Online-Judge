@@ -81,10 +81,12 @@ Trạng thái: hoàn thành.
 
 ### Phase 6C — Bộ alias tương thích `JNP-*`
 
-Trạng thái: chưa bắt đầu.
+Trạng thái: đang triển khai — đã đăng ký đủ 124 alias; quality gate cuối đang chạy.
 
-- Hoàn thiện các operation/model cũ còn lại và mapping tương thích.
-- Decision packets cho mâu thuẫn nội dung câu hỏi.
+- Đã hoàn thiện mapping theo 17 protocol family và thêm profile tương thích cho toàn bộ alias.
+- Các câu object tái sử dụng public artifact tương đương; model từ ngân hàng riêng không được
+  sao chép vào repository hoặc contract artifact.
+- DataService dùng chung SOAP/WS hỗ trợ cả danh sách số nguyên và dữ liệu số thực.
 - Quality gate cuối Phase 6: mọi alias đạt `SUPPORTED`, đủ
   property/reference/mutant/concurrency tests.
 
