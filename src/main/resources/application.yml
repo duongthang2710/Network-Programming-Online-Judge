@@ -53,6 +53,7 @@ app:
     path: ${QUESTION_COVERAGE_PATH:question/coverage.json}
     required: ${QUESTION_COVERAGE_REQUIRED:false}
     load-on-startup: ${QUESTION_COVERAGE_LOAD_ON_STARTUP:true}
+    bootstrap-on-startup: ${QUESTION_COVERAGE_BOOTSTRAP_ON_STARTUP:false}
   attempt:
     ttl: ${ATTEMPT_TTL:10m}
     expiration-scan-interval: ${ATTEMPT_EXPIRATION_SCAN_INTERVAL:30s}

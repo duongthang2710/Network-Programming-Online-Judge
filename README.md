@@ -42,6 +42,10 @@ Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau
 
 Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Coverage manifest riêng tư tại `QUESTION_COVERAGE_PATH` chỉ chứa alias, checksum, implementation key và tham số generator; cả hai tệp đều nằm trong volume `question/` bị Git ignore. Đặt `QUESTION_BANK_REQUIRED=true` và `QUESTION_COVERAGE_REQUIRED=true` ở production để fail-fast nếu volume chưa được mount hoặc coverage chưa sẵn sàng.
 
+Để tạo mới hoặc cập nhật coverage manifest từ ngân hàng đã mount, chạy một lần với
+`QUESTION_COVERAGE_BOOTSTRAP_ON_STARTUP=true`, sau đó tắt lại cờ này. Writer dùng atomic
+replace, giữ metadata của entry có checksum không đổi và không ghi statement/expected answer.
+
 Các adapter mạng Phase 3 mặc định tắt và không publish cổng. Chỉ bật cho môi trường thực hành đã kiểm soát bằng lệnh:
 
 ```powershell

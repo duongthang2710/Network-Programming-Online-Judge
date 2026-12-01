@@ -15,6 +15,7 @@ app:
     path: question/coverage.json
     required: false
     load-on-startup: false
+    bootstrap-on-startup: false
   attempt:
     ttl: 10m
     expiration-scan-interval: 30s

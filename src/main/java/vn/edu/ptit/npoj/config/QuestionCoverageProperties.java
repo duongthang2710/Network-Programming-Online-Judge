@@ -8,6 +8,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record QuestionCoverageProperties(
         Path path,
         boolean required,
-        boolean loadOnStartup
+        boolean loadOnStartup,
+        boolean bootstrapOnStartup
 ) {
 }
