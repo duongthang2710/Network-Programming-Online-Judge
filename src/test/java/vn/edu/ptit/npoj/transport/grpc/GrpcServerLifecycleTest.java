@@ -15,6 +15,7 @@ import GRPC.TypedJudgeRequest;
 import GRPC.TypedJudgeServiceGrpc;
 import GRPC.TypedSubmitRequest;
 import GRPC.EnrollmentAnswer;
+import GRPC.TransactionRiskAnswer;
 import io.grpc.ManagedChannelBuilder;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -71,6 +72,38 @@ class GrpcServerLifecycleTest {
                     .setStudentCode("B21DCCN001").setQuestionAlias("Ab3dE7xY")
                     .setRequestId(challenge.getRequestId()).setEnrollmentAnswer(EnrollmentAnswer.newBuilder()
                             .setEligible(false).addMissingCourses("SWE201").setGpaGap(0).build()).build());
+            assertThat(response.getStatus()).isEqualTo("AC");
+        } finally {
+            channel.shutdownNow(); lifecycle.stop();
+        }
+    }
+
+    @Test
+    void typedProtoClientUsesTransactionRiskOneOf() {
+        var judge = mock(NetworkJudge.class);
+        String payload = "{\"transactions\":[{\"transactionId\":\"TXR-101\",\"amount\":5200.25,"
+                + "\"currency\":\"USD\",\"country\":\"SG\",\"chargebackCount\":0,\"newDevice\":true}]}";
+        when(judge.beginOneOf(org.mockito.ArgumentMatchers.eq("B21DCCN001"),
+                org.mockito.ArgumentMatchers.eq("Ab3dE7xY"), anySet()))
+                .thenReturn(new NetworkChallenge(UUID.randomUUID(), "Rq3dE7xY", payload, ProtocolType.GRPC_DATA));
+        when(judge.submitCorrelatedOneOf(org.mockito.ArgumentMatchers.eq("B21DCCN001"),
+                org.mockito.ArgumentMatchers.eq("Ab3dE7xY"), org.mockito.ArgumentMatchers.eq("Rq3dE7xY"),
+                org.mockito.ArgumentMatchers.eq("TXR-101|1|5200.25"), anySet())).thenReturn(Verdict.ACCEPTED);
+        var lifecycle = new GrpcServerLifecycle(new GrpcProperties(true, "127.0.0.1", 0, 65_536),
+                new GrpcJudgeService(judge), new GrpcTypedJudgeService(judge, JsonMapper.builder().build()));
+        lifecycle.start();
+        var channel = ManagedChannelBuilder.forAddress("127.0.0.1", lifecycle.boundPort()).usePlaintext().build();
+        try {
+            var client = TypedJudgeServiceGrpc.newBlockingStub(channel);
+            var challenge = client.requestTyped(TypedJudgeRequest.newBuilder()
+                    .setStudentCode("B21DCCN001").setQuestionAlias("Ab3dE7xY").build());
+            assertThat(challenge.hasTransactionRiskBatch()).isTrue();
+            assertThat(challenge.getTransactionRiskBatch().getTransactions(0).getTransactionId()).isEqualTo("TXR-101");
+            var response = client.submitTyped(TypedSubmitRequest.newBuilder()
+                    .setStudentCode("B21DCCN001").setQuestionAlias("Ab3dE7xY").setRequestId(challenge.getRequestId())
+                    .setTransactionRiskAnswer(TransactionRiskAnswer.newBuilder()
+                            .addHighRiskTransactionIds("TXR-101").setReviewCount(1)
+                            .setTotalHighRiskAmount(5200.25)).build());
             assertThat(response.getStatus()).isEqualTo("AC");
         } finally {
             channel.shutdownNow(); lifecycle.stop();
