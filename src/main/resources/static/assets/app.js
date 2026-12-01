@@ -210,8 +210,9 @@
     async function adminView(alias = "") {
         setActiveNav("admin");
         if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Khu vực này chỉ dành cho quản trị viên."); return; }
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Version control · admin</p><h1>Preview rồi mới publish.</h1></div><p class="lede">Mỗi chỉnh sửa tạo một draft bất biến. Người học chỉ thấy version được chọn làm current.</p></div><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><div id="admin-workspace"></div></section>`;
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Version control · admin</p><h1>Preview rồi mới publish.</h1></div><p class="lede">Mỗi chỉnh sửa tạo một draft bất biến. Người học chỉ thấy version được chọn làm current.</p></div><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo template thi thử</summary><form id="exam-template-form" class="form-panel"><div class="field"><label>Mã template</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên bộ đề</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Alias, mỗi dòng một mã</label><textarea name="aliases" rows="5" required></textarea></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div><button class="button button-primary">Tạo template</button></form></details><div id="admin-workspace"></div></section>`;
         document.querySelector("#admin-alias-form").onsubmit = event => { event.preventDefault(); adminView(new FormData(event.currentTarget).get("alias").trim().toUpperCase()); };
+        document.querySelector("#exam-template-form").onsubmit = createExamTemplate;
         if (!alias) return;
         await loadAdminVersions(alias);
     }
@@ -257,6 +258,68 @@
         } catch (error) { toast(error.message, "error"); }
     }
 
+    async function createExamTemplate(event) {
+        event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
+        const aliases = data.aliases.split(/\r?\n|,/).map(value => value.trim()).filter(Boolean);
+        try {
+            const created = await api("/api/v1/admin/exams", { method: "POST", body: JSON.stringify({
+                code: data.code, title: data.title, durationSeconds: Number(data.durationMinutes) * 60,
+                reviewPolicy: data.reviewPolicy, questionAliases: aliases, pointsEach: 10
+            }) });
+            toast(`Đã tạo bộ đề ${created.code}`); event.currentTarget.reset();
+        } catch (error) { toast(error.message, "error"); }
+    }
+
+    async function examsView() {
+        setActiveNav("exams");
+        if (!state.user) { location.hash = "#/login"; return; }
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Mô phỏng kỳ thi</p><h1>Thi thử theo nhịp thật.</h1></div><p class="lede">Một đồng hồ chung, qCode riêng cho từng câu và điểm lấy trực tiếp từ verdict.</p></div><div id="exam-list" class="exam-grid"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
+        try {
+            const templates = await api("/api/v1/exams"); const target = document.querySelector("#exam-list");
+            if (!templates.length) { target.innerHTML = `<div class="empty-state"><h3>Chưa có bộ đề đang mở</h3><p>Quản trị viên cần tạo template trước khi bắt đầu thi.</p></div>`; return; }
+            target.innerHTML = templates.map(item => `<article class="exam-card"><p class="eyebrow">${escapeHtml(item.code)}</p><h2>${escapeHtml(item.title)}</h2><dl><dt>Thời lượng</dt><dd>${Math.round(item.durationSeconds / 60)} phút</dd><dt>Số câu</dt><dd>${item.questionCount}</dd><dt>Điểm tối đa</dt><dd>${item.totalPoints}</dd><dt>Xem lại</dt><dd>${escapeHtml(item.reviewPolicy)}</dd></dl><button class="button button-primary" data-start-exam="${item.id}">Bắt đầu thi</button></article>`).join("");
+            target.querySelectorAll("[data-start-exam]").forEach(button => button.onclick = () => startExam(button.dataset.startExam));
+        } catch (error) { errorView("Không tải được bộ đề", error.message); }
+    }
+
+    async function startExam(templateId) {
+        if (!window.confirm("Bắt đầu tính giờ ngay bây giờ? Đồng hồ không dừng khi đóng trang.")) return;
+        try { const session = await api(`/api/v1/exams/${templateId}/sessions`, { method: "POST" }); location.hash = `#/exams/${session.id}`; }
+        catch (error) { toast(error.message, "error"); }
+    }
+
+    async function examSessionView(sessionId) {
+        setActiveNav("exams");
+        if (!state.user) { location.hash = "#/login"; return; }
+        try {
+            const session = await api(`/api/v1/exams/sessions/${sessionId}`);
+            const closed = session.state !== "ACTIVE";
+            main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(session.state)} · ${escapeHtml(session.reviewPolicy)}</p><h1>${escapeHtml(session.templateTitle)}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="score-strip"><b>${session.score}/${session.totalPoints} điểm</b><span>${session.items.filter(item => item.verdict === "ACCEPTED").length}/${session.items.length} câu AC</span></div><div class="question-list">${session.items.map(item => `<div class="question-row"><span class="question-alias">CÂU ${item.position}</span><span class="question-title">${escapeHtml(item.questionAlias)} · ${escapeHtml(item.questionTitle)}</span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="level-tag" data-level="${item.verdict === "ACCEPTED" ? "EASY" : item.verdict ? "HARD" : ""}">${escapeHtml(item.verdict || (item.attemptId ? "ĐANG CHẤM" : "CHƯA LÀM"))}</span>${!closed && !item.attemptId ? `<button class="button button-secondary" data-exam-item="${item.position}">Làm câu</button>` : ""}</div>`).join("")}</div>${closed ? `<p class="auth-note">${session.reviewAllowed ? "Đã mở quyền xem lại theo chính sách bộ đề." : "Bộ đề này chưa cho phép xem lại nội dung."}</p>` : `<button class="button button-danger" id="finish-exam">Kết thúc và chấm điểm</button>`}</section>`;
+            updateCountdown(session.deadlineAt);
+            if (!closed) {
+                document.querySelectorAll("[data-exam-item]").forEach(button => button.onclick = () => startExamItem(session, Number(button.dataset.examItem)));
+                document.querySelector("#finish-exam").onclick = () => finishExam(session.id);
+                pollTimer = setTimeout(() => examSessionView(sessionId), 5000);
+            }
+        } catch (error) { errorView("Không mở được phiên thi", error.message); }
+    }
+
+    async function startExamItem(session, position) {
+        try {
+            const attempt = await api(`/api/v1/exams/sessions/${session.id}/items/${position}/attempt`, { method: "POST" });
+            const item = session.items.find(value => value.position === position);
+            sessionStorage.setItem(`attempt:${attempt.id}`, JSON.stringify({ ...attempt, alias: item.questionAlias,
+                title: item.questionTitle, protocolType: item.protocolType, examSessionId: session.id }));
+            location.hash = `#/attempts/${attempt.id}`;
+        } catch (error) { toast(error.message, "error"); }
+    }
+
+    async function finishExam(sessionId) {
+        if (!window.confirm("Kết thúc phiên thi? Các câu chưa nộp sẽ không có điểm.")) return;
+        try { await api(`/api/v1/exams/sessions/${sessionId}/finish`, { method: "POST" }); await examSessionView(sessionId); }
+        catch (error) { toast(error.message, "error"); }
+    }
+
     function errorView(title, message) {
         main.innerHTML = `<section class="empty-state"><p class="eyebrow">Không hoàn tất đường truyền</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><a class="button button-primary" href="#/catalog">Về danh sách bài</a></section>`;
     }
@@ -269,7 +332,8 @@
         else if (section === "questions" && id) await questionView(decodeURIComponent(id));
         else if (section === "attempts" && id) attemptView(id);
         else if (section === "attempts") await attemptHistoryView();
-        else if (section === "exams") placeholderView("exams", "Thi thử theo nhịp thật", "Bộ đề có đồng hồ chung, điểm tổng và chính sách xem lại rõ ràng.");
+        else if (section === "exams" && id) await examSessionView(id);
+        else if (section === "exams") await examsView();
         else if (section === "admin") await adminView(id ? decodeURIComponent(id) : "");
         else await catalogView();
         main.focus({ preventScroll: true });

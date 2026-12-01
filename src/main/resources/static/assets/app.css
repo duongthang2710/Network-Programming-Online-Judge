@@ -134,6 +134,16 @@ h3 { font-size: 1.2rem; }
 .side-panel dt { color: var(--muted); }
 .side-panel dd { margin: 0; text-align: right; font-family: var(--utility); font-size: .75rem; }
 .version-list { display: grid; gap: .5rem; }
+.admin-exam-builder { margin-top: 1rem; border: 1px solid var(--wire); border-radius: 12px; background: #fff; }
+.admin-exam-builder summary { padding: 1rem; cursor: pointer; font-weight: 700; }
+.admin-exam-builder .form-panel { box-shadow: none; border: 0; border-top: 1px solid var(--wire); border-radius: 0; }
+.exam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.exam-card { padding: 1.5rem; border: 1px solid var(--wire); border-radius: 14px; background: #fff; box-shadow: var(--shadow); }
+.exam-card dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
+.exam-card dt { color: var(--muted); }
+.exam-card dd { margin: 0; font-family: var(--utility); font-size: .8rem; }
+.score-strip { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; padding: 1rem 1.2rem; border-radius: 10px; background: var(--ink); color: #fff; }
+.score-strip b { font-family: var(--display); font-size: 1.4rem; }
 
 .attempt-route { margin: 1.5rem 0; padding: 1.4rem; border-radius: 12px; background: #f3f6fb; }
 .attempt-code { display: block; margin: .7rem 0; padding: .8rem; border: 1px dashed var(--signal-blue); border-radius: 7px; background: #fff; color: var(--signal-blue-dark); font-family: var(--utility); font-size: 1.05rem; word-break: break-all; }

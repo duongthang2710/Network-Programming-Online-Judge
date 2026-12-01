@@ -14,7 +14,7 @@ public record StartAttemptResponse(
         Instant startedAt,
         Instant deadlineAt
 ) {
-    static StartAttemptResponse from(StartAttemptResult result) {
+    public static StartAttemptResponse from(StartAttemptResult result) {
         var attempt = result.attempt();
         return new StartAttemptResponse(
                 attempt.id(),
