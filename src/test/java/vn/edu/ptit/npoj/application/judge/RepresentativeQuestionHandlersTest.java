@@ -12,15 +12,23 @@ class RepresentativeQuestionHandlersTest {
 
     private final List<QuestionHandler> handlers = List.of(
             new Q1511Handler(),
+            new Q1512Handler(),
             new Q1521Handler(),
+            new Q1522Handler(),
+            new Q1531Handler(),
             new Q1532Handler(),
             new Q1541Handler(),
             new Q1551Handler(),
+            new Q1552Handler(),
             new Q1561Handler(),
+            new Q1562Handler(),
+            new Q1611Handler(),
             new Q1612Handler(),
             new Q1621Handler(),
+            new Q1622Handler(),
             new Q1631Handler(),
             new Q1711Handler(),
+            new Q1712Handler(),
             new Q2211Handler()
             , new Q2011Handler(), new Q2021Handler(), new Q2031Handler(),
             new Q2041Handler(), new Q2051Handler(), new Q2061Handler(),

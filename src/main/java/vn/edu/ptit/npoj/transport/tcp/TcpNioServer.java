@@ -31,7 +31,9 @@ public class TcpNioServer extends AbstractManagedTcpServer {
             var challenge = judge.begin(handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_NIO);
             attemptId = challenge.attemptId();
             String[] frames = challenge.payload().split(Q1561Handler.FRAME_SEPARATOR, -1);
-            if (frames.length != 3) throw new IllegalStateException("Q1561 challenge must contain exactly three frames");
+            if (frames.length < 2 || frames.length > 3) {
+                throw new IllegalStateException("TCP NIO challenge must contain two or three frames");
+            }
             for (String frame : frames) FrameCodec.writeUtf8(socket.getOutputStream(), frame, properties().maxInboundBytes());
             String answer = FrameCodec.readUtf8(socket.getInputStream(), properties().maxInboundBytes());
             judge.submitTcp(attemptId, answer, ProtocolType.TCP_NIO);

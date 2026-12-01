@@ -15,6 +15,10 @@ public final class TextAlgorithms {
     private static final Pattern PHONE = Pattern.compile("(?<!\\d)(?:\\+?\\d[\\d .-]{7,}\\d)(?!\\d)");
     private static final Pattern SECRET = Pattern.compile(
             "(?i)\\b(?:token|api[_-]?key)\\s*[:=]\\s*[^\\s,;]+");
+    private static final Pattern LAB_EMAIL = Pattern.compile(
+            "(?i)(?<![a-z0-9._%+-])[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}(?![a-z0-9._%+-])");
+    private static final Pattern LAB_PHONE = Pattern.compile("(?<!\\d)0\\d{9}(?!\\d)");
+    private static final Pattern LAB_TOKEN = Pattern.compile("(?i)\\btoken=[^\\s,;|]+");
 
     private TextAlgorithms() {
     }
@@ -39,6 +43,13 @@ public final class TextAlgorithms {
         String masked = EMAIL.matcher(value).replaceAll("[REDACTED]");
         masked = PHONE.matcher(masked).replaceAll("[REDACTED]");
         return SECRET.matcher(masked).replaceAll("[REDACTED]");
+    }
+
+    public static String maskNetworkLabSensitive(String value) {
+        if (value == null) throw new IllegalArgumentException("Text is required");
+        String masked = LAB_EMAIL.matcher(value).replaceAll("[EMAIL]");
+        masked = LAB_PHONE.matcher(masked).replaceAll("[PHONE]");
+        return LAB_TOKEN.matcher(masked).replaceAll("token=[TOKEN]");
     }
 
     public static List<Integer> kmpOccurrences(String text, String pattern) {

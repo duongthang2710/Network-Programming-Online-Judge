@@ -14,6 +14,9 @@ class TextAlgorithmsTest {
         assertThat(TextAlgorithms.maskSensitive(
                 "email=a.user@example.com phone=+84 912-345-678 token:secret api_key=abc"))
                 .isEqualTo("email=[REDACTED] phone=[REDACTED] [REDACTED] [REDACTED]");
+        assertThat(TextAlgorithms.maskNetworkLabSensitive(
+                "email=a@example.com phone=0123456789 token=secret"))
+                .isEqualTo("email=[EMAIL] phone=[PHONE] token=[TOKEN]");
     }
 
     @Test

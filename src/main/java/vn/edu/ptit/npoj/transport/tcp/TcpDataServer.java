@@ -17,6 +17,7 @@ import vn.edu.ptit.npoj.transport.common.TransportProtocolException;
 
 @Component
 public class TcpDataServer extends AbstractManagedTcpServer {
+    public static final String DOUBLE_PAYLOAD_PREFIX = "DOUBLE:";
 
     private final NetworkJudge judge;
 
@@ -37,12 +38,19 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                     handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_DATA
             );
             attemptId = challenge.attemptId();
-            int[] values = Arrays.stream(challenge.payload().split(","))
-                    .mapToInt(Integer::parseInt)
-                    .toArray();
-            output.writeInt(values.length);
-            for (int value : values) {
-                output.writeInt(value);
+            if (challenge.payload().startsWith(DOUBLE_PAYLOAD_PREFIX)) {
+                double[] values = Arrays.stream(challenge.payload()
+                                .substring(DOUBLE_PAYLOAD_PREFIX.length()).split(","))
+                        .mapToDouble(Double::parseDouble)
+                        .toArray();
+                output.writeInt(values.length);
+                for (double value : values) output.writeDouble(value);
+            } else {
+                int[] values = Arrays.stream(challenge.payload().split(","))
+                        .mapToInt(Integer::parseInt)
+                        .toArray();
+                output.writeInt(values.length);
+                for (int value : values) output.writeInt(value);
             }
             output.flush();
 

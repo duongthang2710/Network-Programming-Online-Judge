@@ -7,6 +7,9 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.net.Socket;
 
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.network.NetworkChallenge;
@@ -66,6 +69,32 @@ class TcpTypedServersTest {
             verify(judge, timeout(2_000)).submitTcp(
                     id, answer, ProtocolType.TCP_CHARACTER
             );
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    void dataStreamSupportsDoubleTelemetryProfile() throws Exception {
+        var judge = mock(NetworkJudge.class);
+        var id = UUID.randomUUID();
+        when(judge.begin("B21DCCN001", "Ab3dE7xY", ProtocolType.TCP_DATA))
+                .thenReturn(new NetworkChallenge(id, null,
+                        TcpDataServer.DOUBLE_PAYLOAD_PREFIX + "10.00,20.00,30.00,40.00",
+                        ProtocolType.TCP_DATA));
+        var server = new TcpDataServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
+        server.start();
+        try (var socket = new Socket("127.0.0.1", server.boundPort())) {
+            var input = new DataInputStream(socket.getInputStream());
+            var output = new DataOutputStream(socket.getOutputStream());
+            output.writeUTF("B21DCCN001;Ab3dE7xY");
+            output.flush();
+            assertThat(input.readInt()).isEqualTo(4);
+            assertThat(new double[]{input.readDouble(), input.readDouble(), input.readDouble(), input.readDouble()})
+                    .containsExactly(10.0, 20.0, 30.0, 40.0);
+            output.writeUTF("25.00;40.00;2");
+            output.flush();
+            verify(judge, timeout(2_000)).submitTcp(id, "25.00;40.00;2", ProtocolType.TCP_DATA);
         } finally {
             server.stop();
         }
