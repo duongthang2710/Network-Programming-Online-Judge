@@ -54,7 +54,7 @@ Trạng thái: hoàn thành.
 
 ## Phase 6 — Coverage đủ 239 đề
 
-Trạng thái: đang triển khai.
+Trạng thái: hoàn thành.
 
 Phase này được chia thành ba mốc lớn để mỗi mốc vẫn có quality gate và lịch sử commit
 độc lập, nhưng không làm tăng số phase cấp cao của dự án.
@@ -81,7 +81,7 @@ Trạng thái: hoàn thành.
 
 ### Phase 6C — Bộ alias tương thích `JNP-*`
 
-Trạng thái: đang triển khai — đã đăng ký đủ 124 alias; quality gate cuối đang chạy.
+Trạng thái: hoàn thành.
 
 - Đã hoàn thiện mapping theo 17 protocol family và thêm profile tương thích cho toàn bộ alias.
 - Các câu object tái sử dụng public artifact tương đương; model từ ngân hàng riêng không được

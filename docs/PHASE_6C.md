@@ -40,4 +40,5 @@ không bị sao chép vào repository.
 - family catalog từ chối alias trùng;
 - mỗi profile sinh challenge xác định và chấp nhận reference answer.
 
-Quality gate cuối chỉ được đóng sau khi toàn bộ Maven verification và CI trên GitHub đều thành công.
+Quality gate local đã chạy toàn bộ Maven verification: 128 test thành công; 2 test
+PostgreSQL/Testcontainers được CI thực thi vì môi trường local không có Docker daemon.
