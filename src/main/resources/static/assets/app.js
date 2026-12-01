@@ -56,6 +56,7 @@
     }
 
     function renderSession() {
+        document.querySelector("#admin-nav").hidden = state.user?.role !== "ADMIN";
         if (!state.user) {
             sessionActions.innerHTML = `<a class="button button-quiet" href="#/login">Đăng nhập</a>`;
             return;
@@ -206,6 +207,56 @@
         } catch (error) { errorView("Không tải được lịch sử", error.message); }
     }
 
+    async function adminView(alias = "") {
+        setActiveNav("admin");
+        if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Khu vực này chỉ dành cho quản trị viên."); return; }
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Version control · admin</p><h1>Preview rồi mới publish.</h1></div><p class="lede">Mỗi chỉnh sửa tạo một draft bất biến. Người học chỉ thấy version được chọn làm current.</p></div><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><div id="admin-workspace"></div></section>`;
+        document.querySelector("#admin-alias-form").onsubmit = event => { event.preventDefault(); adminView(new FormData(event.currentTarget).get("alias").trim().toUpperCase()); };
+        if (!alias) return;
+        await loadAdminVersions(alias);
+    }
+
+    async function loadAdminVersions(alias) {
+        const target = document.querySelector("#admin-workspace");
+        target.innerHTML = `<div class="boot-state"><span class="packet-loader"></span></div>`;
+        try {
+            const versions = await api(`/api/v1/admin/questions/${encodeURIComponent(alias)}/versions`);
+            const current = versions.find(item => item.current) || versions[0];
+            target.innerHTML = `<div class="detail-layout" style="margin-top:1.5rem"><section class="detail-card"><p class="eyebrow">Preview ${escapeHtml(alias)} · v${current.version}</p><div class="statement" id="admin-preview">${sanitizedStatement(current.statementHtml)}</div></section><aside class="side-panel"><section><h3>Versions</h3><div class="version-list">${versions.map(item => `<button class="button ${item.current ? "button-primary" : "button-secondary"}" data-preview-version="${item.version}">v${item.version}${item.current ? " · current" : item.publishedAt ? " · published" : " · draft"}</button>`).join("")}</div></section><section><h3>Tạo draft</h3><form id="draft-form"><div class="field"><label for="draft-status">Trạng thái hỗ trợ</label><select id="draft-status" name="supportStatus">${["SUPPORTED","INFERRED_CONTRACT","NEEDS_QUESTION_DECISION","DISABLED","UNASSESSED"].map(value => `<option ${value === current.supportStatus ? "selected" : ""}>${value}</option>`).join("")}</select></div><div class="field"><label for="draft-html">Nội dung HTML</label><textarea id="draft-html" name="statementHtml" rows="10" required>${escapeHtml(current.statementHtml)}</textarea></div><button class="button button-primary">Lưu draft mới</button></form></section><section id="publish-panel"><h3>Publish version đang xem</h3><p>Version current được đổi nguyên tử; attempt cũ vẫn giữ questionVersionId ban đầu.</p><button class="button button-secondary" id="publish-version" data-version="${current.version}">${current.current ? "Đang được publish" : `Publish v${current.version}`}</button></section></aside></div>`;
+            target.querySelectorAll("[data-preview-version]").forEach(button => button.onclick = () => previewAdminVersion(alias, Number(button.dataset.previewVersion)));
+            target.querySelector("#draft-form").onsubmit = event => createAdminDraft(event, alias);
+            target.querySelector("#publish-version").onclick = event => publishAdminVersion(alias, Number(event.currentTarget.dataset.version));
+        } catch (error) { target.innerHTML = `<div class="empty-state"><h3>Không mở được versions</h3><p>${escapeHtml(error.message)}</p></div>`; }
+    }
+
+    async function previewAdminVersion(alias, version) {
+        try {
+            const item = await api(`/api/v1/admin/questions/${encodeURIComponent(alias)}/versions/${version}`);
+            document.querySelector("#admin-preview").innerHTML = sanitizedStatement(item.statementHtml);
+            const publish = document.querySelector("#publish-version");
+            publish.dataset.version = item.version; publish.textContent = item.current ? "Đang được publish" : `Publish v${item.version}`;
+            document.querySelector("#draft-html").value = item.statementHtml;
+            document.querySelector("#draft-status").value = item.supportStatus;
+        } catch (error) { toast(error.message, "error"); }
+    }
+
+    async function createAdminDraft(event, alias) {
+        event.preventDefault(); const button = event.currentTarget.querySelector("button"); button.disabled = true;
+        try {
+            const data = Object.fromEntries(new FormData(event.currentTarget));
+            const created = await api(`/api/v1/admin/questions/${encodeURIComponent(alias)}/versions`, { method: "POST", body: JSON.stringify(data) });
+            toast(`Đã tạo draft v${created.version}`); await loadAdminVersions(alias); await previewAdminVersion(alias, created.version);
+        } catch (error) { toast(error.message, "error"); button.disabled = false; }
+    }
+
+    async function publishAdminVersion(alias, version) {
+        if (!window.confirm(`Publish ${alias} v${version}? Người học mới sẽ nhận version này.`)) return;
+        try {
+            await api(`/api/v1/admin/questions/${encodeURIComponent(alias)}/versions/${version}/publish`, { method: "POST" });
+            toast(`Đã publish ${alias} v${version}`); await loadAdminVersions(alias);
+        } catch (error) { toast(error.message, "error"); }
+    }
+
     function errorView(title, message) {
         main.innerHTML = `<section class="empty-state"><p class="eyebrow">Không hoàn tất đường truyền</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><a class="button button-primary" href="#/catalog">Về danh sách bài</a></section>`;
     }
@@ -219,6 +270,7 @@
         else if (section === "attempts" && id) attemptView(id);
         else if (section === "attempts") await attemptHistoryView();
         else if (section === "exams") placeholderView("exams", "Thi thử theo nhịp thật", "Bộ đề có đồng hồ chung, điểm tổng và chính sách xem lại rõ ràng.");
+        else if (section === "admin") await adminView(id ? decodeURIComponent(id) : "");
         else await catalogView();
         main.focus({ preventScroll: true });
     }

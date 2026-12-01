@@ -102,6 +102,7 @@ h3 { font-size: 1.2rem; }
 .field label { font-size: .82rem; font-weight: 700; }
 .field small { color: var(--muted); }
 .field input, .field select, .search-input { width: 100%; min-height: 44px; padding: .65rem .8rem; border: 1px solid var(--wire-dark); border-radius: 7px; background: #fff; color: var(--ink); }
+.field textarea { width: 100%; padding: .7rem; resize: vertical; border: 1px solid var(--wire-dark); border-radius: 7px; color: var(--ink); font-family: var(--utility); font-size: .75rem; }
 .field input:focus, .field select:focus, .search-input:focus { border-color: var(--signal-blue); box-shadow: 0 0 0 3px rgba(24,90,219,.1); outline: none; }
 .form-actions { display: flex; align-items: center; gap: 1rem; margin-top: 1.5rem; }
 .form-error { min-height: 1.5rem; color: var(--danger); font-size: .85rem; }
@@ -132,6 +133,7 @@ h3 { font-size: 1.2rem; }
 .side-panel dl { display: grid; grid-template-columns: auto 1fr; gap: .6rem .8rem; margin: 0; font-size: .84rem; }
 .side-panel dt { color: var(--muted); }
 .side-panel dd { margin: 0; text-align: right; font-family: var(--utility); font-size: .75rem; }
+.version-list { display: grid; gap: .5rem; }
 
 .attempt-route { margin: 1.5rem 0; padding: 1.4rem; border-radius: 12px; background: #f3f6fb; }
 .attempt-code { display: block; margin: .7rem 0; padding: .8rem; border: 1px dashed var(--signal-blue); border-radius: 7px; background: #fff; color: var(--signal-blue-dark); font-family: var(--utility); font-size: 1.05rem; word-break: break-all; }
