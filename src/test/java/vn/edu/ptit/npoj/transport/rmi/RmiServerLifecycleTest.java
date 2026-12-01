@@ -12,6 +12,10 @@ import java.rmi.registry.LocateRegistry;
 import java.util.UUID;
 
 import RMI.ByteService;
+import RMI.CharacterService;
+import RMI.DataService;
+import RMI.ObjectService;
+import RMI.TicketSla;
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.network.NetworkChallenge;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
@@ -32,6 +36,9 @@ class RmiServerLifecycleTest {
                 new RemoteProtocolProperties(true, registryPort, objectPort, 0),
                 new ApplicationProperties("test", "1", "127.0.0.1"),
                 new RmiByteServiceAdapter(judge),
+                new RmiDataServiceAdapter(judge),
+                new RmiCharacterServiceAdapter(judge),
+                new RmiObjectServiceAdapter(judge),
                 new MixedRmiServiceAdapter(mock(MixedWorkflowCoordinator.class))
         );
         lifecycle.start();
@@ -43,6 +50,39 @@ class RmiServerLifecycleTest {
             service.submitData("B21DCCN001", "Ab3dE7xY", "2:3".getBytes(StandardCharsets.UTF_8));
             verify(judge, timeout(2_000)).submitForCredentials(
                     "B21DCCN001", "Ab3dE7xY", "2:3", ProtocolType.RMI_BYTE);
+
+            when(judge.begin("B21DCCN001", "DataCode", ProtocolType.RMI_DATA))
+                    .thenReturn(new NetworkChallenge(UUID.randomUUID(), null,
+                            RmiPayloadCodec.INTEGER_ARRAY + "3,8,5", ProtocolType.RMI_DATA));
+            var dataService = (DataService) LocateRegistry.getRegistry("127.0.0.1", registryPort)
+                    .lookup(RmiServerLifecycle.DATA_SERVICE_NAME);
+            assertThat((int[]) dataService.requestData("B21DCCN001", "DataCode")).containsExactly(3, 8, 5);
+            dataService.submitData("B21DCCN001", "DataCode", java.util.List.of(2));
+            verify(judge, timeout(2_000)).submitForCredentials(
+                    "B21DCCN001", "DataCode", "[2]", ProtocolType.RMI_DATA);
+
+            when(judge.begin("B21DCCN001", "CharCode", ProtocolType.RMI_CHARACTER))
+                    .thenReturn(new NetworkChallenge(UUID.randomUUID(), null, "Network Judge", ProtocolType.RMI_CHARACTER));
+            var characterService = (CharacterService) LocateRegistry.getRegistry("127.0.0.1", registryPort)
+                    .lookup(RmiServerLifecycle.CHARACTER_SERVICE_NAME);
+            assertThat(characterService.requestCharacter("B21DCCN001", "CharCode")).isEqualTo("Network Judge");
+            characterService.submitCharacter("B21DCCN001", "CharCode", "network judge");
+            verify(judge, timeout(2_000)).submitForCredentials(
+                    "B21DCCN001", "CharCode", "network judge", ProtocolType.RMI_CHARACTER);
+
+            when(judge.begin("B21DCCN001", "ObjectCode", ProtocolType.RMI_OBJECT))
+                    .thenReturn(new NetworkChallenge(UUID.randomUUID(), null,
+                            RmiObjectPayloads.TICKET_SLA + "T100|HIGH|10|false|",
+                            ProtocolType.RMI_OBJECT));
+            var objectService = (ObjectService) LocateRegistry.getRegistry("127.0.0.1", registryPort)
+                    .lookup(RmiServerLifecycle.OBJECT_SERVICE_NAME);
+            var ticket = (TicketSla) objectService.requestObject("B21DCCN001", "ObjectCode");
+            assertThat(ticket.getPriority()).isEqualTo("HIGH");
+            ticket.setBreached(true); ticket.setAction("ESCALATE_L1");
+            objectService.submitObject("B21DCCN001", "ObjectCode", ticket);
+            verify(judge, timeout(2_000)).submitForCredentials(
+                    "B21DCCN001", "ObjectCode", "T100|HIGH|10|true|ESCALATE_L1",
+                    ProtocolType.RMI_OBJECT);
         } finally { lifecycle.stop(); }
     }
 
