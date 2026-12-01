@@ -38,6 +38,9 @@ public class RestJudgeFacade {
     private JsonNode decode(String payload, ProtocolType protocol) {
         return switch (protocol) {
             case REST_DATA -> {
+                if (payload.startsWith("JSON:")) {
+                    yield objectMapper.readTree(payload.substring("JSON:".length()));
+                }
                 ArrayNode array = objectMapper.createArrayNode();
                 Arrays.stream(payload.split(",")).mapToInt(Integer::parseInt).forEach(array::add);
                 yield array;
@@ -50,8 +53,18 @@ public class RestJudgeFacade {
 
     private String canonicalAnswer(JsonNode answer, ProtocolType protocol) {
         return switch (protocol) {
-            case REST_DATA, REST_CHARACTER -> answer.asText();
-            case REST_OBJECT -> required(answer, "finalPrice").asText();
+            case REST_CHARACTER -> answer.asText();
+            case REST_DATA -> answer.isObject()
+                    ? decimal(required(answer, "capturedTotal")) + "|"
+                    + decimal(required(answer, "refundedTotal")) + "|"
+                    + decimal(required(answer, "netTotal")) + "|"
+                    + required(answer, "failedCount").asInt()
+                    : answer.asText();
+            case REST_OBJECT -> answer.has("carrier")
+                    ? required(answer, "carrier").asText() + "|"
+                    + decimal(required(answer, "totalFee")) + "|"
+                    + required(answer, "etaDays").asInt()
+                    : required(answer, "finalPrice").asText();
             default -> throw new IllegalArgumentException("Unsupported basic REST protocol");
         };
     }
@@ -61,5 +74,14 @@ public class RestJudgeFacade {
         if (value == null || value.isNull()) throw new ApiException(
                 HttpStatus.BAD_REQUEST, "INVALID_REST_ANSWER", "Missing answer." + field);
         return value;
+    }
+
+    private static String decimal(JsonNode value) {
+        try {
+            return new java.math.BigDecimal(value.asText()).stripTrailingZeros().toPlainString();
+        } catch (NumberFormatException exception) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_REST_ANSWER",
+                    "Answer field must be numeric");
+        }
     }
 }

@@ -35,14 +35,17 @@ class RestAdvancedJudgeControllerTest {
     }
 
     @Test
-    void methodProfileAcceptsPutAndRejectsPatch() throws Exception {
+    void methodProfileAcceptsPutAndPatchWithEtag() throws Exception {
         when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY", "done", ProtocolType.REST_METHOD))
                 .thenReturn(Verdict.ACCEPTED);
+        when(judge.submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY",
+                "done|W/\"ticket-v2\"", ProtocolType.REST_METHOD)).thenReturn(Verdict.ACCEPTED);
         String body = "{\"studentCode\":\"B21DCCN001\",\"qCode\":\"Ab3dE7xY\",\"answer\":{\"status\":\"done\"}}";
         mvc.perform(put("/api/rest/method/Rq3dE7xY").contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
-        mvc.perform(patch("/api/rest/method/Rq3dE7xY").contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isMethodNotAllowed());
+        mvc.perform(patch("/api/rest/method/Rq3dE7xY").header("If-Match", "W/\"ticket-v2\"")
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
     }
 
     @Test
@@ -63,5 +66,16 @@ class RestAdvancedJudgeControllerTest {
                         .param("qCode", "Ab3dE7xY").param("requestId", "Rq3dE7xY").param("currency", "USD"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
         verify(judge).submitCorrelated("B21DCCN001", "Ab3dE7xY", "Rq3dE7xY", "1|USD", ProtocolType.REST_PATH);
+    }
+
+    @Test
+    void signatureProfileBindsHeaderToUppercaseStudentCode() throws Exception {
+        String signature = "a".repeat(64);
+        when(judge.submitCorrelated("b21dccn001", "Ab3dE7xY", "Rq3dE7xY",
+                signature + "|B21DCCN001", ProtocolType.REST_HEADER)).thenReturn(Verdict.ACCEPTED);
+        String body = "{\"studentCode\":\"b21dccn001\",\"qCode\":\"Ab3dE7xY\",\"requestId\":\"Rq3dE7xY\"}";
+        mvc.perform(post("/api/rest/header/submit").header("X-Signature", signature)
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("AC"));
     }
 }
