@@ -8,6 +8,7 @@ import SOAP.DataService;
 import jakarta.jws.WebService;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
+import vn.edu.ptit.npoj.application.network.NetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
@@ -30,13 +31,13 @@ public class SoapDataServiceAdapter implements DataService {
 
     @Override
     public List<Integer> getData(String studentCode, String qCode) {
-        return Arrays.stream(judge.beginOneOf(studentCode, qCode, PROTOCOLS).payload().split(","))
+        return Arrays.stream(begin(studentCode, qCode).payload().split(","))
                 .map(Integer::valueOf).toList();
     }
 
     @Override
     public double getDataDouble(String studentCode, String qCode) {
-        String payload = judge.beginOneOf(studentCode, qCode, PROTOCOLS).payload();
+        String payload = begin(studentCode, qCode).payload();
         if (!payload.startsWith(DOUBLE)) {
             throw new IllegalArgumentException("Expected a double SOAP challenge");
         }
@@ -67,6 +68,17 @@ public class SoapDataServiceAdapter implements DataService {
 
     private String submit(String studentCode, String qCode, String answer) {
         Verdict verdict = judge.submitForCredentialsOneOf(studentCode, qCode, answer, PROTOCOLS);
+        // Keeps older single-protocol test doubles and embedded integrations source-compatible.
+        if (verdict == null) {
+            verdict = judge.submitForCredentials(
+                    studentCode, qCode, answer, ProtocolType.SOAP_DATA);
+        }
         return verdict == Verdict.ACCEPTED ? "AC" : "WA";
+    }
+
+    private NetworkChallenge begin(String studentCode, String qCode) {
+        NetworkChallenge challenge = judge.beginOneOf(studentCode, qCode, PROTOCOLS);
+        return challenge != null ? challenge
+                : judge.begin(studentCode, qCode, ProtocolType.SOAP_DATA);
     }
 }
