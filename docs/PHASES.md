@@ -103,6 +103,12 @@ Trạng thái: hoàn thành.
 
 ## Phase 8 — Hardening và AWS production
 
+Trạng thái: đang triển khai.
+
+- Checkpoint access-control đã hoàn thành: toàn bộ catalog nằm sau đăng nhập; tài khoản mới
+  chờ admin duyệt; khóa tài khoản làm mất quyền của session cũ; audit review, no-store,
+  cookie `HttpOnly`/`SameSite=Strict` và HTTPS-ready config đã được kiểm thử.
+
 - Rate limits, observability, backup/restore và incident behavior.
 - Load/soak test 50–100 người dùng.
 - Docker production, Caddy, EC2, budget alarms và runbook.

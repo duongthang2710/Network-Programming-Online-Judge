@@ -39,7 +39,23 @@ Các endpoint nền tảng sau khi chạy:
 - `POST http://localhost:8080/api/v1/questions/{alias}/access` (tự cấp/lấy lại qCode luyện tập ổn định)
 - `POST http://localhost:8080/api/v1/exams/{templateId}/sessions` (tự cấp qCode riêng cho từng câu thi)
 
+Tài khoản mới có trạng thái `PENDING` và chưa thể đăng nhập. Admin mở mục **Quản trị →
+Phê duyệt tài khoản** để duyệt hoặc vô hiệu hóa người dùng. API quản trị tương ứng là
+`GET /api/v1/admin/users`, `POST /api/v1/admin/users/{id}/approve` và
+`POST /api/v1/admin/users/{id}/disable`. Mọi thay đổi trạng thái đều được ghi vào bảng
+audit `account_review_event`; tài khoản vừa bị vô hiệu hóa mất quyền ngay cả khi còn phiên cũ.
+
+Toàn bộ 239 câu được publish trong catalog nội bộ, nhưng danh sách và nội dung câu hỏi đều
+yêu cầu session của tài khoản `ACTIVE`; truy cập ẩn danh nhận `401`. Response API không được
+cache. File ngân hàng nguồn vẫn nằm ngoài Git và Docker image.
+
 Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau đó gửi giá trị qua header `X-XSRF-TOKEN` cho các request thay đổi dữ liệu. qCode luyện tập được lưu ổn định theo tài khoản + version bài; đăng xuất hoặc mở lại vẫn giữ nguyên. Mỗi lượt thi có scope riêng nên cùng một câu trong lượt thi khác sẽ nhận qCode khác. Mỗi lần client kết nối bằng qCode hợp lệ, hệ thống tạo một execution attempt mới để chấm và lưu lịch sử.
+
+Khi triển khai ra Internet, chạy profile Caddy để có HTTPS và đặt
+`SESSION_COOKIE_SECURE=true`. Cổng ứng dụng `8080` mặc định chỉ bind vào `127.0.0.1`; người
+dùng bên ngoài phải đi qua Caddy trên cổng `443`. Không đặt `HTTP_HOST_BIND=0.0.0.0` khi
+không có reverse proxy/TLS. Session cookie dùng `HttpOnly`, `SameSite=Strict` và hết hạn sau
+30 phút không hoạt động (có thể đổi bằng `SESSION_TIMEOUT`).
 
 Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` hiển thị trực tiếp WSDL PTIT tại Exam Server `36.50.135.242:2221` (có thể đổi bằng `PTIT_WSDL_HOST`). Lưu ý PTIT chỉ chấp nhận mã sinh viên/qCode do chính PTIT cấp; qCode do NPOJ local cấp chỉ được máy chấm local xác thực. Các bài `SOAP_*` vẫn trỏ về SOAP server local.
 

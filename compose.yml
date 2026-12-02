@@ -30,6 +30,8 @@ services:
       DB_USER: ${POSTGRES_USER:-npoj}
       DB_PASSWORD: ${POSTGRES_PASSWORD:-npoj}
       DB_POOL_SIZE: ${DB_POOL_SIZE:-10}
+      SESSION_TIMEOUT: ${SESSION_TIMEOUT:-30m}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
       PUBLIC_HOST: ${PUBLIC_HOST:-localhost}
       PTIT_WSDL_HOST: ${PTIT_WSDL_HOST:-36.50.135.242}
       QUESTION_BANK_PATH: ${QUESTION_BANK_PATH:-/opt/npoj/question-bank/N.md}
@@ -55,7 +57,7 @@ services:
     volumes:
       - ${QUESTION_BANK_HOST_PATH:-./question}:/opt/npoj/question-bank:ro
     ports:
-      - "8080:8080"
+      - "${HTTP_HOST_BIND:-127.0.0.1}:${HTTP_HOST_PORT:-8080}:8080"
     networks:
       - backend
       - edge
