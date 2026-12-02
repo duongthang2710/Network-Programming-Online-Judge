@@ -323,9 +323,11 @@
     async function adminView(alias = "") {
         setActiveNav("admin");
         if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Khu vực này chỉ dành cho quản trị viên."); return; }
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div><details class="admin-exam-builder" open><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo template thi thử</summary><form id="exam-template-form" class="form-panel"><div class="field"><label>Mã template</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên bộ đề</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Alias, mỗi dòng một mã</label><textarea name="aliases" rows="5" required></textarea></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div><button class="button button-primary">Tạo template</button></form></details><div id="admin-workspace"></div></section>`;
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div><details class="admin-exam-builder" open><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo contest</summary><form id="exam-template-form" class="form-panel exam-template-form"><div class="exam-basics"><div class="field"><label>Mã contest</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên contest</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div></div><fieldset class="exam-mode"><legend>Cách chọn câu hỏi</legend><div class="exam-mode-options"><label><input type="radio" name="selectionMode" value="MANUAL" checked><span><b>Chọn câu hỏi</b><small>Nhập alias như hiện tại</small></span></label><label><input type="radio" name="selectionMode" value="RANDOM"><span><b>Random theo người thi</b><small>5 câu, mỗi người có thể nhận đề khác</small></span></label></div></fieldset><section class="exam-mode-panel" data-exam-mode-panel="MANUAL"><div class="field"><label for="exam-aliases">Alias, mỗi dòng một mã</label><textarea id="exam-aliases" name="aliases" rows="5" required></textarea></div></section><section class="exam-mode-panel" data-exam-mode-panel="RANDOM" hidden><div class="random-exam-intro"><b>Thiết lập 5 vị trí câu hỏi</b><span>Để trống một vị trí để random từ toàn bộ ngân hàng. Câu hỏi không lặp lại trong cùng lượt thi.</span></div><div class="random-exam-slots">${randomExamSlotsMarkup()}</div></section><button class="button button-primary" type="submit">Tạo contest</button></form></details><div id="admin-workspace"></div></section>`;
         document.querySelector("#admin-alias-form").onsubmit = event => { event.preventDefault(); adminView(new FormData(event.currentTarget).get("alias").trim().toUpperCase()); };
-        document.querySelector("#exam-template-form").onsubmit = createExamTemplate;
+        const examForm = document.querySelector("#exam-template-form");
+        examForm.onsubmit = createExamTemplate;
+        setupExamTemplateForm(examForm);
         document.querySelector("#admin-user-status").onchange = loadAdminUsers;
         await loadAdminUsers();
         if (!alias) return;
@@ -414,15 +416,66 @@
     }
 
     async function createExamTemplate(event) {
-        event.preventDefault(); const data = Object.fromEntries(new FormData(event.currentTarget));
-        const aliases = data.aliases.split(/\r?\n|,/).map(value => value.trim()).filter(Boolean);
+        event.preventDefault();
+        const form = event.currentTarget;
+        const data = Object.fromEntries(new FormData(form));
+        const randomMode = data.selectionMode === "RANDOM";
+        const aliases = randomMode ? [] : data.aliases.split(/\r?\n|,/).map(value => value.trim()).filter(Boolean);
+        const randomSlots = randomMode ? [...form.querySelectorAll(".random-exam-slot")].map(slot => ({
+            protocolFamily: slot.querySelector("[data-random-family]").value || null,
+            protocolType: slot.querySelector("[data-random-protocol]").value || null
+        })) : [];
+        const button = form.querySelector("button[type='submit']");
+        button.disabled = true;
         try {
             const created = await api("/api/v1/admin/exams", { method: "POST", body: JSON.stringify({
                 code: data.code, title: data.title, durationSeconds: Number(data.durationMinutes) * 60,
-                reviewPolicy: data.reviewPolicy, questionAliases: aliases, pointsEach: 10
+                reviewPolicy: data.reviewPolicy, selectionMode: data.selectionMode,
+                questionAliases: aliases, randomSlots, pointsEach: 10
             }) });
-            toast(`Đã tạo bộ đề ${created.code}`); event.currentTarget.reset();
+            toast(`Đã tạo contest ${created.code}${randomMode ? " với 5 vị trí random" : ""}`);
+            form.reset();
+            resetExamTemplateForm(form);
         } catch (error) { toast(error.message, "error"); }
+        finally { button.disabled = false; }
+    }
+
+    function randomExamSlotsMarkup() {
+        const familyOptions = catalogFamilies.map(family => `<option value="${family}">${family}</option>`).join("");
+        return Array.from({ length: 5 }, (_, index) => `<article class="random-exam-slot"><span class="random-slot-number">${index + 1}</span><label><span>Chủ đề lớn</span><select data-random-family><option value="">Tất cả chủ đề</option>${familyOptions}</select></label><label><span>Chủ đề con</span><select data-random-protocol disabled><option value="">Random tất cả dạng bài</option></select></label></article>`).join("");
+    }
+
+    function setupExamTemplateForm(form) {
+        form.querySelectorAll("input[name='selectionMode']").forEach(input => {
+            input.addEventListener("change", () => syncExamSelectionMode(form));
+        });
+        form.querySelectorAll(".random-exam-slot").forEach(slot => {
+            slot.querySelector("[data-random-family]").addEventListener("change", () => updateRandomExamSlot(slot));
+        });
+        syncExamSelectionMode(form);
+    }
+
+    function syncExamSelectionMode(form) {
+        const mode = form.querySelector("input[name='selectionMode']:checked").value;
+        form.querySelectorAll("[data-exam-mode-panel]").forEach(panel => {
+            panel.hidden = panel.dataset.examModePanel !== mode;
+        });
+        form.elements.aliases.required = mode === "MANUAL";
+    }
+
+    function updateRandomExamSlot(slot) {
+        const family = slot.querySelector("[data-random-family]").value;
+        const protocolSelect = slot.querySelector("[data-random-protocol]");
+        const protocols = family
+            ? catalogProtocols.filter(protocol => protocol === family || protocol.startsWith(`${family}_`))
+            : [];
+        protocolSelect.disabled = !family;
+        protocolSelect.innerHTML = `<option value="">${family ? `Mọi dạng ${escapeHtml(family)}` : "Random tất cả dạng bài"}</option>${protocols.map(protocol => `<option value="${protocol}">${escapeHtml(protocolTopic(protocol))}</option>`).join("")}`;
+    }
+
+    function resetExamTemplateForm(form) {
+        form.querySelectorAll(".random-exam-slot").forEach(updateRandomExamSlot);
+        syncExamSelectionMode(form);
     }
 
     async function examsView() {
