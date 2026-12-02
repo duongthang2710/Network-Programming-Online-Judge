@@ -53,7 +53,7 @@ public class UserRegistrationService {
                 passwordEncoder.encode(command.password()),
                 displayName,
                 UserRole.USER,
-                UserStatus.ACTIVE,
+                UserStatus.PENDING,
                 now,
                 now
         );

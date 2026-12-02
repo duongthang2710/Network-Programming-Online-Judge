@@ -21,7 +21,7 @@ public class JdbcQuestionCatalogRepository implements QuestionCatalogRepository 
     private static final String PUBLIC_CURRENT = """
             FROM question q
             JOIN question_version qv ON qv.id = q.current_version_id
-            WHERE q.is_public = TRUE AND q.source_status = 'APPROVED'
+            WHERE q.is_public = TRUE
             """;
 
     private final NamedParameterJdbcTemplate jdbcTemplate;

@@ -31,6 +31,8 @@ public class SecurityErrorWriter {
         response.setStatus(status);
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
         response.setCharacterEncoding("UTF-8");
+        response.setHeader("Cache-Control", "no-store, private");
+        response.setHeader("Pragma", "no-cache");
         jsonMapper.writeValue(response.getOutputStream(), new ApiErrorResponse(
                 clock.instant(), status, code, message, path, Map.of()
         ));

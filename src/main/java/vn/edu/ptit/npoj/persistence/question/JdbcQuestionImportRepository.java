@@ -139,7 +139,7 @@ public class JdbcQuestionImportRepository implements QuestionImportRepository {
         parameters.put("protocolType", source.protocolType().name());
         parameters.put("level", source.level());
         parameters.put("sourceStatus", source.sourceStatus());
-        parameters.put("isPublic", source.publicQuestion());
+        parameters.put("isPublic", true);
         parameters.put("now", utc(now));
         return parameters;
     }

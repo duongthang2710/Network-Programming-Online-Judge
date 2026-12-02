@@ -11,10 +11,12 @@ import org.springframework.security.config.annotation.authentication.configurati
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.AuthorizationFilter;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import vn.edu.ptit.npoj.security.SecurityErrorWriter;
+import vn.edu.ptit.npoj.security.ActiveAccountFilter;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
@@ -57,7 +59,8 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
-            SecurityErrorWriter errorWriter
+            SecurityErrorWriter errorWriter,
+            ActiveAccountFilter activeAccountFilter
     ) throws Exception {
         var csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
 
@@ -72,7 +75,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/", "/index.html", "/favicon.svg", "/assets/**").permitAll()
                         .requestMatchers("/api/v1/system/**", "/actuator/health/**").permitAll()
                         .requestMatchers("/api/v1/auth/register", "/api/v1/auth/login", "/api/v1/auth/csrf").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/questions/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/questions/**").authenticated()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated())
                 .exceptionHandling(exceptions -> exceptions
@@ -95,7 +98,9 @@ public class SecurityConfiguration {
                                         + "font-src 'self'; object-src 'none'; frame-src 'none'; "
                                         + "base-uri 'self'; form-action 'self'"))
                         .referrerPolicy(referrer -> referrer.policy(
-                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN)))
+                                org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter.ReferrerPolicy.SAME_ORIGIN))
+                        .frameOptions(frame -> frame.deny()))
+                .addFilterBefore(activeAccountFilter, AuthorizationFilter.class)
                 .logout(logout -> logout
                         .logoutUrl("/api/v1/auth/logout")
                         .logoutSuccessHandler((request, response, authentication) ->

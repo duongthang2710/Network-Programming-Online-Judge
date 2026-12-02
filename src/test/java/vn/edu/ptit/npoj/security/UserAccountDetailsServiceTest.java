@@ -38,4 +38,20 @@ class UserAccountDetailsServiceTest {
         assertThat(principal.getAuthorities()).extracting("authority").containsExactly("ROLE_ADMIN");
         assertThat(principal.isEnabled()).isTrue();
     }
+
+    @Test
+    void pendingAccountIsNotEnabledForLogin() {
+        var account = new UserAccount(
+                UUID.randomUUID(),
+                "B21DCCN002",
+                "hash",
+                "Pending User",
+                UserRole.USER,
+                UserStatus.PENDING,
+                Instant.EPOCH,
+                Instant.EPOCH
+        );
+
+        assertThat(JudgePrincipal.from(account).isEnabled()).isFalse();
+    }
 }

@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import vn.edu.ptit.npoj.domain.user.UserAccount;
 import vn.edu.ptit.npoj.domain.user.UserAccountRepository;
+import vn.edu.ptit.npoj.domain.user.UserStatus;
 import vn.edu.ptit.npoj.web.error.ApiException;
 
 class UserRegistrationServiceTest {
@@ -36,7 +37,7 @@ class UserRegistrationServiceTest {
     }
 
     @Test
-    void normalizesAndCreatesActiveUser() {
+    void normalizesAndCreatesPendingUser() {
         UserAccount account = service.register(new RegisterUserCommand(
                 " b21dccn001 ",
                 "secret123",
@@ -46,6 +47,7 @@ class UserRegistrationServiceTest {
         assertThat(account.studentCode()).isEqualTo("B21DCCN001");
         assertThat(account.passwordHash()).isEqualTo("encoded-password");
         assertThat(account.displayName()).isEqualTo("Nguyen Van A");
+        assertThat(account.status()).isEqualTo(UserStatus.PENDING);
         assertThat(account.createdAt()).isEqualTo(Instant.parse("2026-11-30T10:00:00Z"));
         verify(repository).create(account);
     }

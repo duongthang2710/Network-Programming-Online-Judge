@@ -4,6 +4,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +50,21 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
     }
 
     @Override
+    public List<UserAccount> findStudents(UserStatus status) {
+        String statusFilter = status == null ? "" : " AND status = :status";
+        var parameters = new java.util.HashMap<String, Object>();
+        if (status != null) {
+            parameters.put("status", status.name());
+        }
+        return jdbcTemplate.query(
+                SELECT_COLUMNS + " WHERE role = 'USER'" + statusFilter
+                        + " ORDER BY created_at DESC, student_code ASC",
+                parameters,
+                (resultSet, rowNumber) -> map(resultSet)
+        );
+    }
+
+    @Override
     public UserAccount create(UserAccount account) {
         jdbcTemplate.update(
                 """
@@ -69,6 +86,58 @@ public class JdbcUserAccountRepository implements UserAccountRepository {
                 )
         );
         return account;
+    }
+
+    @Override
+    public Optional<UserAccount> updateStudentStatus(
+            UUID id,
+            UserStatus expectedStatus,
+            UserStatus newStatus,
+            Instant updatedAt
+    ) {
+        return jdbcTemplate.query(
+                """
+                UPDATE app_user
+                SET status = :status, updated_at = :updatedAt
+                WHERE id = :id AND role = 'USER' AND status = :expectedStatus
+                RETURNING id, student_code, password_hash, display_name, role, status,
+                          created_at, updated_at
+                """,
+                Map.of(
+                        "id", id,
+                        "status", newStatus.name(),
+                        "expectedStatus", expectedStatus.name(),
+                        "updatedAt", OffsetDateTime.ofInstant(updatedAt, ZoneOffset.UTC)
+                ),
+                this::extractOptional
+        );
+    }
+
+    @Override
+    public void recordStatusReview(
+            UUID targetUserId,
+            UUID reviewerUserId,
+            UserStatus previousStatus,
+            UserStatus newStatus,
+            Instant reviewedAt
+    ) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO account_review_event (
+                    id, target_user_id, reviewer_user_id, previous_status, new_status, reviewed_at
+                ) VALUES (
+                    :id, :targetUserId, :reviewerUserId, :previousStatus, :newStatus, :reviewedAt
+                )
+                """,
+                Map.of(
+                        "id", UUID.randomUUID(),
+                        "targetUserId", targetUserId,
+                        "reviewerUserId", reviewerUserId,
+                        "previousStatus", previousStatus.name(),
+                        "newStatus", newStatus.name(),
+                        "reviewedAt", OffsetDateTime.ofInstant(reviewedAt, ZoneOffset.UTC)
+                )
+        );
     }
 
     private Optional<UserAccount> extractOptional(ResultSet resultSet) throws SQLException {

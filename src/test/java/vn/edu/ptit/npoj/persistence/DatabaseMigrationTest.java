@@ -65,6 +65,7 @@ class DatabaseMigrationTest {
                     "attempt_event",
                     "question_access",
                     "exam_session_item",
+                    "account_review_event",
                     "flyway_schema_history"
             ));
         }
@@ -90,8 +91,8 @@ class DatabaseMigrationTest {
                 "<p>Test-only statement</p>",
                 ProtocolType.TCP_DATA,
                 "EASY",
-                "APPROVED",
-                true,
+                "DRAFT",
+                false,
                 "{\"fixture\":true}",
                 "a".repeat(64)
         );
