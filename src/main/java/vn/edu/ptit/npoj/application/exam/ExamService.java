@@ -1,10 +1,14 @@
 package vn.edu.ptit.npoj.application.exam;
 
 import java.time.Clock;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -16,11 +20,19 @@ import vn.edu.ptit.npoj.application.attempt.QuestionAccessService;
 import vn.edu.ptit.npoj.domain.exam.ExamRepository;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
+import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
+import vn.edu.ptit.npoj.domain.exam.ExamSessionQuestionSelection;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.web.error.ApiException;
 
 @Service
 public class ExamService {
     private static final Set<String> POLICIES = Set.of("AFTER_FINISH", "AFTER_DEADLINE", "NONE");
+    private static final Set<String> SELECTION_MODES = Set.of("MANUAL", "RANDOM");
+    private static final int RANDOM_QUESTION_COUNT = 5;
+    private static final Set<String> PROTOCOL_FAMILIES = Arrays.stream(ProtocolType.values())
+            .map(type -> type.name().split("_", 2)[0])
+            .collect(Collectors.toUnmodifiableSet());
     private final ExamRepository repository;
     private final AttemptService attemptService;
     private final QuestionAccessService questionAccessService;
@@ -50,17 +62,44 @@ public class ExamService {
             String code, String title, int durationSeconds, String rawPolicy,
             List<String> rawAliases, int pointsEach
     ) {
+        return createTemplate(
+                code, title, durationSeconds, rawPolicy, "MANUAL",
+                rawAliases, List.of(), pointsEach
+        );
+    }
+
+    @Transactional
+    public ExamTemplate createTemplate(
+            String code,
+            String title,
+            int durationSeconds,
+            String rawPolicy,
+            String rawSelectionMode,
+            List<String> rawAliases,
+            List<ExamQuestionRandomFilter> rawRandomFilters,
+            int pointsEach
+    ) {
         String policy = rawPolicy.toUpperCase(Locale.ROOT);
         if (!POLICIES.contains(policy)) throw conflict("INVALID_REVIEW_POLICY", "Unknown review policy");
-        List<String> aliases = rawAliases.stream().map(value -> value.trim().toUpperCase(Locale.ROOT))
-                .distinct().toList();
-        if (aliases.isEmpty() || aliases.size() != rawAliases.size()) {
-            throw conflict("INVALID_EXAM_QUESTIONS", "Question aliases must be non-empty and unique");
+        String selectionMode = rawSelectionMode == null || rawSelectionMode.isBlank()
+                ? "MANUAL"
+                : rawSelectionMode.trim().toUpperCase(Locale.ROOT);
+        if (!SELECTION_MODES.contains(selectionMode)) {
+            throw conflict("INVALID_EXAM_SELECTION_MODE", "Selection mode must be MANUAL or RANDOM");
         }
+        List<String> aliases = normalizeManualAliases(rawAliases, selectionMode);
+        List<ExamQuestionRandomFilter> randomFilters = normalizeRandomFilters(
+                rawRandomFilters,
+                selectionMode
+        );
         var now = clock.instant();
         UUID id = repository.createTemplate(code.trim().toUpperCase(Locale.ROOT), title.trim(),
                 durationSeconds, policy, now);
-        if (repository.addTemplateQuestions(id, aliases, pointsEach) != aliases.size()) {
+        int inserted = "RANDOM".equals(selectionMode)
+                ? repository.addTemplateRandomSlots(id, randomFilters, pointsEach)
+                : repository.addTemplateQuestions(id, aliases, pointsEach);
+        int expected = "RANDOM".equals(selectionMode) ? randomFilters.size() : aliases.size();
+        if (inserted != expected) {
             throw conflict("EXAM_QUESTION_NOT_FOUND", "At least one question alias is unavailable");
         }
         return repository.findActiveTemplate(id).orElseThrow();
@@ -72,8 +111,113 @@ public class ExamService {
         if (template.questionCount() == 0) throw conflict("EMPTY_EXAM", "Exam has no questions");
         var now = clock.instant();
         UUID id = repository.createSession(templateId, userId, now, now.plusSeconds(template.durationSeconds()));
+        provisionRandomQuestions(templateId, id);
         provisionAccesses(userId, id, now);
         return session(userId, id);
+    }
+
+    private void provisionRandomQuestions(UUID templateId, UUID sessionId) {
+        var slots = repository.findTemplateRandomSlots(templateId);
+        if (slots.isEmpty()) return;
+        var excludedAliases = new HashSet<String>();
+        var selections = new ArrayList<ExamSessionQuestionSelection>();
+        for (var slot : slots) {
+            String alias = repository.findRandomQuestionAlias(slot.filter(), excludedAliases)
+                    .orElseThrow(() -> conflict(
+                            "RANDOM_EXAM_QUESTION_UNAVAILABLE",
+                            "No unique question is available for random slot " + slot.position()
+                    ));
+            excludedAliases.add(alias);
+            selections.add(new ExamSessionQuestionSelection(
+                    slot.position(), alias, slot.points()
+            ));
+        }
+        if (repository.addSessionQuestions(sessionId, selections) != selections.size()) {
+            throw conflict(
+                    "RANDOM_EXAM_QUESTION_UNAVAILABLE",
+                    "Could not allocate every random question"
+            );
+        }
+    }
+
+    private List<String> normalizeManualAliases(
+            List<String> rawAliases,
+            String selectionMode
+    ) {
+        List<String> source = rawAliases == null ? List.of() : rawAliases;
+        if ("RANDOM".equals(selectionMode)) {
+            if (!source.isEmpty()) {
+                throw conflict(
+                        "INVALID_EXAM_QUESTIONS",
+                        "Random contests cannot also contain manual aliases"
+                );
+            }
+            return List.of();
+        }
+        List<String> aliases = source.stream()
+                .map(value -> value.trim().toUpperCase(Locale.ROOT))
+                .distinct()
+                .toList();
+        if (aliases.isEmpty() || aliases.size() != source.size()) {
+            throw conflict(
+                    "INVALID_EXAM_QUESTIONS",
+                    "Question aliases must be non-empty and unique"
+            );
+        }
+        return aliases;
+    }
+
+    private List<ExamQuestionRandomFilter> normalizeRandomFilters(
+            List<ExamQuestionRandomFilter> rawFilters,
+            String selectionMode
+    ) {
+        List<ExamQuestionRandomFilter> source = rawFilters == null ? List.of() : rawFilters;
+        if ("MANUAL".equals(selectionMode)) {
+            if (!source.isEmpty()) {
+                throw conflict(
+                        "INVALID_RANDOM_QUESTION_SLOTS",
+                        "Manual contests cannot also contain random slots"
+                );
+            }
+            return List.of();
+        }
+        if (source.size() != RANDOM_QUESTION_COUNT) {
+            throw conflict(
+                    "INVALID_RANDOM_QUESTION_SLOTS",
+                    "Random contests must contain exactly 5 question slots"
+            );
+        }
+        return source.stream().map(this::normalizeRandomFilter).toList();
+    }
+
+    private ExamQuestionRandomFilter normalizeRandomFilter(ExamQuestionRandomFilter rawFilter) {
+        String family = normalizeOptional(rawFilter.protocolFamily());
+        String protocol = normalizeOptional(rawFilter.protocolType());
+        if (family != null && !PROTOCOL_FAMILIES.contains(family)) {
+            throw conflict("INVALID_RANDOM_QUESTION_FILTER", "Unknown protocol family");
+        }
+        if (protocol != null) {
+            try {
+                ProtocolType.valueOf(protocol);
+            } catch (IllegalArgumentException exception) {
+                throw conflict("INVALID_RANDOM_QUESTION_FILTER", "Unknown protocol type");
+            }
+            String inferredFamily = protocol.split("_", 2)[0];
+            if (family == null) family = inferredFamily;
+            if (!family.equals(inferredFamily)) {
+                throw conflict(
+                        "INVALID_RANDOM_QUESTION_FILTER",
+                        "Protocol type does not belong to protocol family"
+                );
+            }
+        }
+        return new ExamQuestionRandomFilter(family, protocol);
+    }
+
+    private String normalizeOptional(String value) {
+        return value == null || value.isBlank()
+                ? null
+                : value.trim().toUpperCase(Locale.ROOT);
     }
 
     private void provisionAccesses(UUID userId, UUID sessionId, java.time.Instant now) {

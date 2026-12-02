@@ -4,12 +4,27 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 
 public interface ExamRepository {
     List<ExamTemplate> findActiveTemplates();
     Optional<ExamTemplate> findActiveTemplate(UUID templateId);
     UUID createTemplate(String code, String title, int durationSeconds, String reviewPolicy, Instant now);
     int addTemplateQuestions(UUID templateId, List<String> aliases, int pointsEach);
+    int addTemplateRandomSlots(
+            UUID templateId,
+            List<ExamQuestionRandomFilter> filters,
+            int pointsEach
+    );
+    List<ExamTemplateRandomSlot> findTemplateRandomSlots(UUID templateId);
+    Optional<String> findRandomQuestionAlias(
+            ExamQuestionRandomFilter filter,
+            Set<String> excludedAliases
+    );
+    int addSessionQuestions(
+            UUID sessionId,
+            List<ExamSessionQuestionSelection> selections
+    );
     UUID createSession(UUID templateId, UUID userId, Instant startedAt, Instant deadlineAt);
     Optional<ExamSession> findSession(UUID sessionId, UUID userId, Instant now);
     List<ExamAccessTarget> findAccessTargets(UUID sessionId, UUID userId, Instant now);

@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -22,12 +23,15 @@ import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
+import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
+import vn.edu.ptit.npoj.domain.exam.ExamSessionQuestionSelection;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.question.QuestionSource;
 import vn.edu.ptit.npoj.persistence.attempt.JdbcAttemptRepository;
 import vn.edu.ptit.npoj.persistence.attempt.JdbcNetworkAttemptRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionCatalogRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionImportRepository;
+import vn.edu.ptit.npoj.persistence.exam.JdbcExamRepository;
 
 @Testcontainers(disabledWithoutDocker = true)
 class DatabaseMigrationTest {
@@ -64,6 +68,7 @@ class DatabaseMigrationTest {
                     "attempt",
                     "attempt_event",
                     "question_access",
+                    "exam_template_random_slot",
                     "exam_session_item",
                     "account_review_event",
                     "flyway_schema_history"
@@ -125,6 +130,41 @@ class DatabaseMigrationTest {
                         "now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
                 )
         );
+
+        var exams = new JdbcExamRepository(jdbc);
+        var templateId = exams.createTemplate(
+                "RANDOM-INTEGRATION", "Random integration", 3600,
+                "AFTER_FINISH", now
+        );
+        var randomFilter = new ExamQuestionRandomFilter("TCP", "TCP_DATA");
+        assertThat(exams.addTemplateRandomSlots(
+                templateId, List.of(randomFilter), 10
+        )).isEqualTo(1);
+        assertThat(exams.findTemplateRandomSlots(templateId))
+                .singleElement()
+                .satisfies(slot -> {
+                    assertThat(slot.position()).isEqualTo(1);
+                    assertThat(slot.filter()).isEqualTo(randomFilter);
+                    assertThat(slot.points()).isEqualTo(10);
+                });
+        String randomAlias = exams.findRandomQuestionAlias(randomFilter, Set.of())
+                .orElseThrow();
+        assertThat(randomAlias).isEqualTo(source.alias());
+        assertThat(exams.findActiveTemplate(templateId).orElseThrow().questionCount())
+                .isEqualTo(1);
+        var examSessionId = exams.createSession(
+                templateId, userId, now, now.plusSeconds(3600)
+        );
+        assertThat(exams.addSessionQuestions(
+                examSessionId,
+                List.of(new ExamSessionQuestionSelection(1, randomAlias, 10))
+        )).isEqualTo(1);
+        assertThat(exams.findAccessTargets(
+                examSessionId, userId, now
+        )).singleElement().satisfies(target -> {
+            assertThat(target.position()).isEqualTo(1);
+            assertThat(target.questionAlias()).isEqualTo(source.alias());
+        });
 
         jdbc.update(
                 """

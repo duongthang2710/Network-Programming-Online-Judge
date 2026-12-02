@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.Set;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -18,16 +19,27 @@ import vn.edu.ptit.npoj.domain.exam.ExamAccessTarget;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
 import vn.edu.ptit.npoj.domain.exam.ExamSessionItem;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
+import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
+import vn.edu.ptit.npoj.domain.exam.ExamTemplateRandomSlot;
+import vn.edu.ptit.npoj.domain.exam.ExamSessionQuestionSelection;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 @Repository
 public class JdbcExamRepository implements ExamRepository {
     private static final String TEMPLATE_SELECT = """
             SELECT et.id, et.code, et.title, et.duration_seconds, et.review_policy,
-                   COUNT(etq.position) AS question_count,
-                   COALESCE(SUM(etq.points), 0) AS total_points
+                   COUNT(template_item.position) AS question_count,
+                   COALESCE(SUM(template_item.points), 0) AS total_points
             FROM exam_template et
-            LEFT JOIN exam_template_question etq ON etq.template_id = et.id
+            LEFT JOIN LATERAL (
+                SELECT etq.position, etq.points
+                FROM exam_template_question etq
+                WHERE etq.template_id = et.id
+                UNION ALL
+                SELECT ers.position, ers.points
+                FROM exam_template_random_slot ers
+                WHERE ers.template_id = et.id
+            ) template_item ON TRUE
             """;
     private final NamedParameterJdbcTemplate jdbcTemplate;
 
@@ -63,6 +75,109 @@ public class JdbcExamRepository implements ExamRepository {
                     WHERE q.alias = :alias AND q.current_version_id IS NOT NULL
                     """, Map.of("templateId", templateId, "position", index + 1,
                     "points", pointsEach, "alias", aliases.get(index)));
+        }
+        return inserted;
+    }
+
+    @Override
+    public int addTemplateRandomSlots(
+            UUID templateId,
+            List<ExamQuestionRandomFilter> filters,
+            int pointsEach
+    ) {
+        int inserted = 0;
+        for (int index = 0; index < filters.size(); index++) {
+            var filter = filters.get(index);
+            var parameters = new java.util.HashMap<String, Object>();
+            parameters.put("templateId", templateId);
+            parameters.put("position", index + 1);
+            parameters.put("protocolFamily", nullableVarchar(filter.protocolFamily()));
+            parameters.put("protocolType", nullableVarchar(filter.protocolType()));
+            parameters.put("points", pointsEach);
+            inserted += jdbcTemplate.update("""
+                    INSERT INTO exam_template_random_slot (
+                        template_id, position, protocol_family, protocol_type, points
+                    ) VALUES (
+                        :templateId, :position, :protocolFamily, :protocolType, :points
+                    )
+                    """, parameters);
+        }
+        return inserted;
+    }
+
+    @Override
+    public List<ExamTemplateRandomSlot> findTemplateRandomSlots(UUID templateId) {
+        return jdbcTemplate.query("""
+                SELECT position, protocol_family, protocol_type, points
+                FROM exam_template_random_slot
+                WHERE template_id = :templateId
+                ORDER BY position
+                """, Map.of("templateId", templateId), (resultSet, rowNumber) ->
+                new ExamTemplateRandomSlot(
+                        resultSet.getInt("position"),
+                        new ExamQuestionRandomFilter(
+                                resultSet.getString("protocol_family"),
+                                resultSet.getString("protocol_type")
+                        ),
+                        resultSet.getInt("points")
+                ));
+    }
+
+    @Override
+    public Optional<String> findRandomQuestionAlias(
+            ExamQuestionRandomFilter filter,
+            Set<String> excludedAliases
+    ) {
+        StringBuilder sql = new StringBuilder("""
+                SELECT q.alias
+                FROM question q
+                JOIN question_version qv ON qv.id = q.current_version_id
+                WHERE q.is_public = TRUE
+                  AND q.current_version_id IS NOT NULL
+                  AND qv.support_status <> 'DISABLED'
+                  AND q.alias NOT IN (:excludedAliases)
+                """);
+        var parameters = new java.util.HashMap<String, Object>();
+        parameters.put("excludedAliases", excludedAliases.isEmpty() ? Set.of("") : excludedAliases);
+        if (filter.protocolFamily() != null) {
+            sql.append(" AND split_part(q.protocol_type, '_', 1) = :protocolFamily");
+            parameters.put("protocolFamily", filter.protocolFamily());
+        }
+        if (filter.protocolType() != null) {
+            sql.append(" AND q.protocol_type = :protocolType");
+            parameters.put("protocolType", filter.protocolType());
+        }
+        sql.append(" ORDER BY RANDOM() LIMIT 1");
+        return jdbcTemplate.query(
+                sql.toString(),
+                parameters,
+                resultSet -> resultSet.next()
+                        ? Optional.of(resultSet.getString("alias"))
+                        : Optional.empty()
+        );
+    }
+
+    @Override
+    public int addSessionQuestions(
+            UUID sessionId,
+            List<ExamSessionQuestionSelection> selections
+    ) {
+        int inserted = 0;
+        for (var selection : selections) {
+            inserted += jdbcTemplate.update("""
+                    INSERT INTO exam_session_item (
+                        session_id, question_version_id, position, points
+                    )
+                    SELECT :sessionId, q.current_version_id, :position, :points
+                    FROM question q
+                    WHERE q.alias = :alias
+                      AND q.current_version_id IS NOT NULL
+                    """, Map.of(
+                    "sessionId", sessionId,
+                    "position", selection.position(),
+                    "points", selection.points(),
+                    "alias", selection.questionAlias()
+            ));
         }
         return inserted;
     }
@@ -231,6 +346,11 @@ public class JdbcExamRepository implements ExamRepository {
         return new ExamTemplate(rs.getObject("id", UUID.class), rs.getString("code"),
                 rs.getString("title"), rs.getInt("duration_seconds"), rs.getString("review_policy"),
                 rs.getInt("question_count"), rs.getInt("total_points"));
+    }
+    private Object nullableVarchar(String value) {
+        return value == null
+                ? new org.springframework.jdbc.core.SqlParameterValue(java.sql.Types.VARCHAR, null)
+                : value;
     }
     private OffsetDateTime utc(Instant value) { return OffsetDateTime.ofInstant(value, ZoneOffset.UTC); }
 }

@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import vn.edu.ptit.npoj.application.exam.ExamService;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
 import vn.edu.ptit.npoj.web.exam.CreateExamTemplateRequest;
+import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
 
 @RestController
 @RequestMapping("/api/v1/admin/exams")
@@ -21,6 +22,11 @@ public class AdminExamController {
     ResponseEntity<ExamTemplate> create(@Valid @RequestBody CreateExamTemplateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.createTemplate(
                 request.code(), request.title(), request.durationSeconds(), request.reviewPolicy(),
-                request.questionAliases(), request.pointsEach()));
+                request.selectionMode(), request.questionAliases(),
+                request.randomSlots().stream().map(slot -> new ExamQuestionRandomFilter(
+                        slot.protocolFamily(),
+                        slot.protocolType()
+                )).toList(),
+                request.pointsEach()));
     }
 }
