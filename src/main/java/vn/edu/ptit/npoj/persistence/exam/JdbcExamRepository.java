@@ -14,6 +14,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.exam.ExamRepository;
+import vn.edu.ptit.npoj.domain.exam.ExamAccessTarget;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
 import vn.edu.ptit.npoj.domain.exam.ExamSessionItem;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
@@ -110,6 +111,51 @@ public class JdbcExamRepository implements ExamRepository {
                 });
     }
 
+    @Override
+    public List<ExamAccessTarget> findAccessTargets(
+            UUID sessionId, UUID userId, Instant now
+    ) {
+        return jdbcTemplate.query("""
+                SELECT es.id AS session_id, esi.position, esi.question_version_id,
+                       q.alias, q.title, q.protocol_type, es.deadline_at
+                FROM exam_session es
+                JOIN exam_session_item esi ON esi.session_id = es.id
+                JOIN question_version qv ON qv.id = esi.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE es.id = :id AND es.user_id = :userId AND es.state = 'ACTIVE'
+                  AND es.deadline_at > :now
+                ORDER BY esi.position
+                """, Map.of("id", sessionId, "userId", userId, "now", utc(now)),
+                (rs, row) -> accessTarget(rs));
+    }
+
+    @Override
+    public Optional<ExamAccessTarget> findAccessTarget(
+            UUID sessionId, UUID userId, int position, Instant now
+    ) {
+        return jdbcTemplate.query("""
+                SELECT es.id AS session_id, esi.position, esi.question_version_id,
+                       q.alias, q.title, q.protocol_type, es.deadline_at
+                FROM exam_session es
+                JOIN exam_session_item esi ON esi.session_id = es.id
+                JOIN question_version qv ON qv.id = esi.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE es.id = :id AND es.user_id = :userId AND es.state = 'ACTIVE'
+                  AND es.deadline_at > :now AND esi.position = :position
+                """, Map.of("id", sessionId, "userId", userId,
+                        "position", position, "now", utc(now)),
+                rs -> rs.next() ? Optional.of(accessTarget(rs)) : Optional.empty());
+    }
+
+    @Override
+    public boolean attachAccess(UUID sessionId, int position, UUID accessId) {
+        return jdbcTemplate.update("""
+                UPDATE exam_session_item
+                SET question_access_id = COALESCE(question_access_id, :accessId)
+                WHERE session_id = :id AND position = :position
+                """, Map.of("accessId", accessId, "id", sessionId, "position", position)) == 1;
+    }
+
     @Override public Optional<String> findItemAlias(UUID sessionId, UUID userId, int position, Instant now) {
         return jdbcTemplate.query("""
                 SELECT q.alias FROM exam_session es
@@ -139,19 +185,46 @@ public class JdbcExamRepository implements ExamRepository {
     private List<ExamSessionItem> items(UUID sessionId) {
         return jdbcTemplate.query("""
                 SELECT esi.position, q.alias, q.title, q.protocol_type, esi.points,
-                       esi.attempt_id, a.verdict
+                       esi.question_access_id, qa.qcode,
+                       COALESCE(latest_attempt.id, esi.attempt_id) AS attempt_id,
+                       COALESCE(latest_attempt.verdict, legacy_attempt.verdict) AS verdict
                 FROM exam_session_item esi
                 JOIN question_version qv ON qv.id = esi.question_version_id
                 JOIN question q ON q.id = qv.question_id
-                LEFT JOIN attempt a ON a.id = esi.attempt_id
+                LEFT JOIN question_access qa ON qa.id = esi.question_access_id
+                LEFT JOIN attempt legacy_attempt ON legacy_attempt.id = esi.attempt_id
+                LEFT JOIN LATERAL (
+                    SELECT a.id, a.verdict
+                    FROM attempt a
+                    WHERE qa.id IS NOT NULL
+                      AND a.user_id = qa.user_id
+                      AND a.question_version_id = qa.question_version_id
+                      AND a.runtime_qcode_hash = qa.qcode_hash
+                    ORDER BY (a.verdict = 'ACCEPTED') DESC NULLS LAST,
+                             a.finished_at DESC NULLS LAST, a.started_at DESC
+                    LIMIT 1
+                ) latest_attempt ON TRUE
                 WHERE esi.session_id = :id ORDER BY esi.position
                 """, Map.of("id", sessionId), (rs, row) -> {
                     String verdict = rs.getString("verdict");
                     return new ExamSessionItem(rs.getInt("position"), rs.getString("alias"),
                             rs.getString("title"), ProtocolType.valueOf(rs.getString("protocol_type")),
-                            rs.getInt("points"), rs.getObject("attempt_id", UUID.class),
+                            rs.getInt("points"), rs.getObject("question_access_id", UUID.class),
+                            rs.getString("qcode"), rs.getObject("attempt_id", UUID.class),
                             verdict == null ? null : Verdict.valueOf(verdict));
                 });
+    }
+
+    private ExamAccessTarget accessTarget(ResultSet rs) throws SQLException {
+        return new ExamAccessTarget(
+                rs.getObject("session_id", UUID.class),
+                rs.getInt("position"),
+                rs.getObject("question_version_id", UUID.class),
+                rs.getString("alias"),
+                rs.getString("title"),
+                ProtocolType.valueOf(rs.getString("protocol_type")),
+                rs.getObject("deadline_at", OffsetDateTime.class).toInstant()
+        );
     }
 
     private ExamTemplate template(ResultSet rs) throws SQLException {

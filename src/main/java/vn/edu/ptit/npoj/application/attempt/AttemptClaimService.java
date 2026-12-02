@@ -5,6 +5,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
@@ -19,15 +20,27 @@ public class AttemptClaimService {
     private final AttemptRepository repository;
     private final RuntimeQCodeHasher hasher;
     private final Clock clock;
+    private final StableAttemptFactory stableAttemptFactory;
 
+    @Autowired
     public AttemptClaimService(
             AttemptRepository repository,
             RuntimeQCodeHasher hasher,
-            Clock clock
+            Clock clock,
+            StableAttemptFactory stableAttemptFactory
     ) {
         this.repository = repository;
         this.hasher = hasher;
         this.clock = clock;
+        this.stableAttemptFactory = stableAttemptFactory;
+    }
+
+    AttemptClaimService(
+            AttemptRepository repository,
+            RuntimeQCodeHasher hasher,
+            Clock clock
+    ) {
+        this(repository, hasher, clock, null);
     }
 
     @Transactional
@@ -41,11 +54,15 @@ public class AttemptClaimService {
         }
 
         var now = clock.instant();
+        String qCodeHash = hasher.hash(qCode);
         var attempt = repository.claimByStudentCodeAndQCodeHash(
                 studentCode,
-                hasher.hash(qCode),
+                qCodeHash,
                 now
-        ).orElseThrow(this::rejected);
+        ).or(() -> stableAttemptFactory == null
+                ? java.util.Optional.empty()
+                : stableAttemptFactory.createAndClaim(studentCode, qCodeHash, now))
+                .orElseThrow(this::rejected);
         repository.appendEvent(
                 attempt.id(), "HANDSHAKE", "RUNTIME_QCODE_CLAIMED", now
         );
@@ -56,7 +73,7 @@ public class AttemptClaimService {
         return new ApiException(
                 HttpStatus.UNAUTHORIZED,
                 "ATTEMPT_CLAIM_REJECTED",
-                "Student code or runtime question code is invalid, expired, or already used"
+                "Student code or question code is invalid or expired"
         );
     }
 }

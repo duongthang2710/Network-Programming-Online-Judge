@@ -6,7 +6,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record ApplicationProperties(
         String name,
         String version,
-        String publicHost
+        String publicHost,
+        String ptitWsdlHost
 ) {
 }
 

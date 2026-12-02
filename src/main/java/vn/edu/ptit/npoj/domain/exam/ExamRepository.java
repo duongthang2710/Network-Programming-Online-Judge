@@ -12,6 +12,9 @@ public interface ExamRepository {
     int addTemplateQuestions(UUID templateId, List<String> aliases, int pointsEach);
     UUID createSession(UUID templateId, UUID userId, Instant startedAt, Instant deadlineAt);
     Optional<ExamSession> findSession(UUID sessionId, UUID userId, Instant now);
+    List<ExamAccessTarget> findAccessTargets(UUID sessionId, UUID userId, Instant now);
+    Optional<ExamAccessTarget> findAccessTarget(UUID sessionId, UUID userId, int position, Instant now);
+    boolean attachAccess(UUID sessionId, int position, UUID accessId);
     Optional<String> findItemAlias(UUID sessionId, UUID userId, int position, Instant now);
     boolean attachAttempt(UUID sessionId, int position, UUID attemptId);
     boolean finishSession(UUID sessionId, UUID userId, Instant now);

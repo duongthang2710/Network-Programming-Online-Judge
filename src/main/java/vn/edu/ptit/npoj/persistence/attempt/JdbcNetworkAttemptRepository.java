@@ -76,7 +76,6 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                   AND a.runtime_qcode_hash = :qCodeHash
                   AND q.protocol_type = :protocolType
                   AND a.state = 'AWAITING_ANSWER'
-                  AND a.transport_request_id IS NOT NULL
                   AND a.deadline_at > :now
                 """,
                 Map.of(
@@ -112,7 +111,6 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                   AND a.runtime_qcode_hash = :qCodeHash
                   AND q.protocol_type IN (:protocolTypes)
                   AND a.state = 'AWAITING_ANSWER'
-                  AND a.transport_request_id IS NOT NULL
                   AND a.deadline_at > :now
                 """,
                 Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,

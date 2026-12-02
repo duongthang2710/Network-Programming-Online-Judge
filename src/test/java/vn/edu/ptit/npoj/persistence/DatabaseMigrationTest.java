@@ -63,6 +63,8 @@ class DatabaseMigrationTest {
                     "question_version",
                     "attempt",
                     "attempt_event",
+                    "question_access",
+                    "exam_session_item",
                     "flyway_schema_history"
             ));
         }

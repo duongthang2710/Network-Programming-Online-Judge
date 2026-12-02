@@ -16,7 +16,7 @@ class SystemInfoControllerTest {
 
     @BeforeEach
     void setUp() {
-        var properties = new ApplicationProperties("NPOJ", "test", "localhost");
+        var properties = new ApplicationProperties("NPOJ", "test", "localhost", "36.50.135.242");
         mockMvc = MockMvcBuilders.standaloneSetup(new SystemInfoController(properties)).build();
     }
 
@@ -26,7 +26,9 @@ class SystemInfoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("NPOJ"))
                 .andExpect(jsonPath("$.version").value("test"))
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.publicHost").value("localhost"))
+                .andExpect(jsonPath("$.ptitWsdlHost").value("36.50.135.242"));
     }
 }
 

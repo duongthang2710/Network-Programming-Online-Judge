@@ -1,7 +1,7 @@
 (() => {
     "use strict";
 
-    const state = { user: null, csrf: null, catalog: null, filters: { page: 0, size: 20 } };
+    const state = { user: null, csrf: null, catalog: null, system: null, examAccess: {}, filters: { page: 0, size: 20 } };
     const main = document.querySelector("#app-main");
     const sessionActions = document.querySelector("#session-actions");
     const toastRegion = document.querySelector("#toast-region");
@@ -69,7 +69,7 @@
     async function logout() {
         try {
             await api("/api/v1/auth/logout", { method: "POST" });
-            state.user = null; state.csrf = null; renderSession();
+            state.user = null; state.csrf = null; state.examAccess = {}; renderSession();
             toast("Đã đăng xuất"); location.hash = "#/catalog";
         } catch (error) { toast(error.message, "error"); }
     }
@@ -82,7 +82,7 @@
     function authView(mode) {
         setActiveNav("");
         const register = mode === "register";
-        main.innerHTML = `<section class="auth-layout"><div><p class="eyebrow">${register ? "Khởi tạo định danh" : "Mở phiên thực hành"}</p><h1>${register ? "Tạo tài khoản sinh viên." : "Tiếp tục đường truyền."}</h1><p class="lede">${register ? "Mã sinh viên là định danh dùng trong mọi handshake với máy chấm." : "Đăng nhập để tạo qCode dùng một lần và theo dõi verdict."}</p><p class="auth-note">Mật khẩu chỉ dùng cho website. Client bài làm chỉ gửi mã sinh viên và qCode của phiên.</p></div><form class="form-panel" id="auth-form"><h2>${register ? "Đăng ký" : "Đăng nhập"}</h2>${register ? `<div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="displayName" autocomplete="name" minlength="2" maxlength="100" required></div>` : ""}<div class="field"><label for="studentCode">Mã sinh viên</label><input id="studentCode" name="studentCode" autocomplete="username" pattern="[A-Za-z0-9]{6,30}" required><small>6–30 ký tự chữ hoặc số.</small></div><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="8" maxlength="100" required></div><p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="button button-primary" type="submit">${register ? "Tạo tài khoản" : "Đăng nhập"}</button><a href="#/${register ? "login" : "register"}">${register ? "Đã có tài khoản" : "Đăng ký mới"}</a></div></form></section>`;
+        main.innerHTML = `<section class="auth-layout"><div><p class="eyebrow">${register ? "Khởi tạo định danh" : "Mở phiên thực hành"}</p><h1>${register ? "Tạo tài khoản sinh viên." : "Tiếp tục đường truyền."}</h1><p class="lede">${register ? "Mã sinh viên là định danh dùng trong mọi handshake với máy chấm." : "Đăng nhập để xem lại qCode ổn định của từng bài và theo dõi verdict."}</p><p class="auth-note">Mật khẩu chỉ dùng cho website. Client bài làm chỉ gửi mã sinh viên và qCode của bài.</p></div><form class="form-panel" id="auth-form"><h2>${register ? "Đăng ký" : "Đăng nhập"}</h2>${register ? `<div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="displayName" autocomplete="name" minlength="2" maxlength="100" required></div>` : ""}<div class="field"><label for="studentCode">Mã sinh viên</label><input id="studentCode" name="studentCode" autocomplete="username" pattern="[A-Za-z0-9]{6,30}" required><small>6–30 ký tự chữ hoặc số.</small></div><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="8" maxlength="100" required></div><p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="button button-primary" type="submit">${register ? "Tạo tài khoản" : "Đăng nhập"}</button><a href="#/${register ? "login" : "register"}">${register ? "Đã có tài khoản" : "Đăng ký mới"}</a></div></form></section>`;
         document.querySelector("#auth-form").addEventListener("submit", event => submitAuth(event, register));
     }
 
@@ -106,7 +106,7 @@
         setActiveNav("catalog");
         const query = new URLSearchParams();
         Object.entries(state.filters).forEach(([key, value]) => { if (value !== "" && value != null) query.set(key, value); });
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Chọn đường truyền để luyện.</h1></div><p class="lede">Lọc theo giao thức hoặc độ khó. Mỗi lượt làm tạo một qCode riêng, có thời hạn.</p></div><form class="catalog-toolbar" id="catalog-filter"><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword || "")}" placeholder="Tìm mã hoặc tên bài…" aria-label="Từ khóa"><select name="protocolType" aria-label="Giao thức"><option value="">Mọi giao thức</option>${["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"].map(p => `<option ${state.filters.protocolType === p ? "selected" : ""}>${p}</option>`).join("")}</select><select name="level" aria-label="Độ khó"><option value="">Mọi độ khó</option>${["EASY","MEDIUM","HARD"].map(v => `<option ${state.filters.level === v ? "selected" : ""}>${v}</option>`).join("")}</select><button class="button button-primary">Lọc bài</button></form><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Chọn đường truyền để luyện.</h1></div><p class="lede">Mỗi bài luyện có một qCode ổn định cho tài khoản của bạn; đăng xuất hoặc mở lại bài vẫn giữ nguyên.</p></div><form class="catalog-toolbar" id="catalog-filter"><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword || "")}" placeholder="Tìm mã hoặc tên bài…" aria-label="Từ khóa"><select name="protocolType" aria-label="Giao thức"><option value="">Mọi giao thức</option>${["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"].map(p => `<option ${state.filters.protocolType === p ? "selected" : ""}>${p}</option>`).join("")}</select><select name="level" aria-label="Độ khó"><option value="">Mọi độ khó</option>${["EASY","MEDIUM","HARD"].map(v => `<option ${state.filters.level === v ? "selected" : ""}>${v}</option>`).join("")}</select><button class="button button-primary">Lọc bài</button></form><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
         document.querySelector("#catalog-filter").addEventListener("submit", event => {
             event.preventDefault(); state.filters = { ...state.filters, ...Object.fromEntries(new FormData(event.currentTarget)), page: 0 }; catalogView();
         });
@@ -141,18 +141,23 @@
         main.innerHTML = `<section class="boot-state"><span class="packet-loader"></span><p>Đang đọc đề…</p></section>`;
         try {
             const q = await api(`/api/v1/questions/${encodeURIComponent(alias)}`);
-            main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section><h3>Bắt đầu phiên</h3><p>Máy chấm tạo qCode dùng một lần và giữ phiên trong 10 phút.</p><button class="button button-primary" id="start-attempt">${state.user ? "Tạo qCode" : "Đăng nhập để làm bài"}</button></section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div>`;
-            document.querySelector("#start-attempt").onclick = () => state.user ? startAttempt(q) : (location.hash = "#/login");
+            const access = state.user
+                ? await api(`/api/v1/questions/${encodeURIComponent(alias)}/access`, { method: "POST" })
+                : null;
+            const accessPanel = access
+                ? `<h3>Thông tin làm bài</h3><p>qCode luyện tập này được giữ nguyên khi bạn thoát hoặc mở lại bài.</p><dl><dt>qCode</dt><dd><code class="attempt-code">${escapeHtml(access.qCode)}</code></dd><dt>Exam Server</dt><dd><strong>${escapeHtml(access.examServer)}</strong></dd><dt>Endpoint</dt><dd><code>${escapeHtml(access.endpoint)}</code></dd></dl><button class="button button-secondary" id="copy-code">Sao chép qCode</button><button class="button button-quiet" id="copy-endpoint">Sao chép endpoint</button>${access.externalServer ? `<p class="auth-note">WSDL được truy cập trực tiếp từ Exam Server PTIT. Server PTIT chỉ chấp nhận mã sinh viên/qCode do PTIT cấp; qCode local dùng với máy chấm của hệ thống này.</p>` : ""}`
+                : `<h3>Thông tin làm bài</h3><p>Đăng nhập để hệ thống tự cấp và hiển thị qCode ổn định của bài.</p><a class="button button-primary" href="#/login">Đăng nhập để làm bài</a>`;
+            main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section>${accessPanel}</section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div>`;
+            if (access) {
+                document.querySelector("#copy-code").onclick = () => copyText(access.qCode, "Đã sao chép qCode");
+                document.querySelector("#copy-endpoint").onclick = () => copyText(access.endpoint, "Đã sao chép endpoint");
+            }
         } catch (error) { errorView("Không mở được đề bài", error.message); }
     }
 
-    async function startAttempt(question) {
-        const button = document.querySelector("#start-attempt"); button.disabled = true;
-        try {
-            const attempt = await api("/api/v1/attempts", { method: "POST", body: JSON.stringify({ questionAlias: question.alias }) });
-            sessionStorage.setItem(`attempt:${attempt.id}`, JSON.stringify({ ...attempt, alias: question.alias, protocolType: question.protocolType, title: question.title }));
-            location.hash = `#/attempts/${attempt.id}`;
-        } catch (error) { toast(error.message, "error"); button.disabled = false; }
+    async function copyText(value, message) {
+        await navigator.clipboard.writeText(value);
+        toast(message);
     }
 
     function attemptView(id) {
@@ -299,24 +304,28 @@
         try {
             const session = await api(`/api/v1/exams/sessions/${sessionId}`);
             const closed = session.state !== "ACTIVE";
-            main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(session.state)} · ${escapeHtml(session.reviewPolicy)}</p><h1>${escapeHtml(session.templateTitle)}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="score-strip"><b>${session.score}/${session.totalPoints} điểm</b><span>${session.items.filter(item => item.verdict === "ACCEPTED").length}/${session.items.length} câu AC</span></div><div class="question-list">${session.items.map(item => `<div class="question-row"><span class="question-alias">CÂU ${item.position}</span><span class="question-title">${escapeHtml(item.questionAlias)} · ${escapeHtml(item.questionTitle)}</span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="level-tag" data-level="${item.verdict === "ACCEPTED" ? "EASY" : item.verdict ? "HARD" : ""}">${escapeHtml(item.verdict || (item.attemptId ? "ĐANG CHẤM" : "CHƯA LÀM"))}</span>${!closed && !item.attemptId ? `<button class="button button-secondary" data-exam-item="${item.position}">Làm câu</button>` : ""}</div>`).join("")}</div>${closed ? `<p class="auth-note">${session.reviewAllowed ? "Đã mở quyền xem lại theo chính sách bộ đề." : "Bộ đề này chưa cho phép xem lại nội dung."}</p>` : `<button class="button button-danger" id="finish-exam">Kết thúc và chấm điểm</button>`}</section>`;
-            updateCountdown(session.deadlineAt);
             if (!closed) {
-                document.querySelectorAll("[data-exam-item]").forEach(button => button.onclick = () => startExamItem(session, Number(button.dataset.examItem)));
+                state.examAccess[sessionId] ||= {};
+                const missing = session.items.filter(item => !state.examAccess[sessionId][item.position]);
+                const loaded = await Promise.all(missing.map(item => api(
+                    `/api/v1/exams/sessions/${session.id}/items/${item.position}/access`, { method: "POST" }
+                )));
+                loaded.forEach(access => { state.examAccess[sessionId][access.position] = access; });
+            }
+            const itemHtml = session.items.map(item => {
+                const access = state.examAccess[sessionId]?.[item.position];
+                const qCode = access?.qCode || item.qCode;
+                const connection = access ? `<small>Exam Server: <strong>${escapeHtml(access.examServer)}</strong></small><small><code>${escapeHtml(access.endpoint)}</code></small>` : "";
+                return `<div class="question-row"><span class="question-alias">CÂU ${item.position}</span><span class="question-title">${escapeHtml(item.questionAlias)} · ${escapeHtml(item.questionTitle)}${connection}</span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="level-tag" data-level="${item.verdict === "ACCEPTED" ? "EASY" : item.verdict ? "HARD" : ""}">${escapeHtml(item.verdict || (item.attemptId ? "ĐÃ KẾT NỐI" : "CHƯA NỘP"))}</span>${qCode ? `<button class="button button-secondary" data-copy-qcode="${escapeHtml(qCode)}">qCode: ${escapeHtml(qCode)}</button>` : ""}</div>`;
+            }).join("");
+            main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(session.state)} · ${escapeHtml(session.reviewPolicy)}</p><h1>${escapeHtml(session.templateTitle)}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="score-strip"><b>${session.score}/${session.totalPoints} điểm</b><span>${session.items.filter(item => item.verdict === "ACCEPTED").length}/${session.items.length} câu AC</span></div><p class="auth-note">Mỗi câu trong lượt thi này có qCode riêng. Mở lại đúng lượt thi vẫn giữ mã; bắt đầu lượt thi mới sẽ nhận bộ mã khác.</p><div class="question-list">${itemHtml}</div>${closed ? `<p class="auth-note">${session.reviewAllowed ? "Đã mở quyền xem lại theo chính sách bộ đề." : "Bộ đề này chưa cho phép xem lại nội dung."}</p>` : `<button class="button button-danger" id="finish-exam">Kết thúc và chấm điểm</button>`}</section>`;
+            updateCountdown(session.deadlineAt);
+            document.querySelectorAll("[data-copy-qcode]").forEach(button => button.onclick = () => copyText(button.dataset.copyQcode, "Đã sao chép qCode"));
+            if (!closed) {
                 document.querySelector("#finish-exam").onclick = () => finishExam(session.id);
                 pollTimer = setTimeout(() => examSessionView(sessionId), 5000);
             }
         } catch (error) { errorView("Không mở được phiên thi", error.message); }
-    }
-
-    async function startExamItem(session, position) {
-        try {
-            const attempt = await api(`/api/v1/exams/sessions/${session.id}/items/${position}/attempt`, { method: "POST" });
-            const item = session.items.find(value => value.position === position);
-            sessionStorage.setItem(`attempt:${attempt.id}`, JSON.stringify({ ...attempt, alias: item.questionAlias,
-                title: item.questionTitle, protocolType: item.protocolType, examSessionId: session.id }));
-            location.hash = `#/attempts/${attempt.id}`;
-        } catch (error) { toast(error.message, "error"); }
     }
 
     async function finishExam(sessionId) {
@@ -347,7 +356,7 @@
     async function initialize() {
         try { state.user = await api("/api/v1/auth/me"); await loadCsrf(); } catch (_) { state.user = null; }
         renderSession();
-        try { await api("/api/v1/system/info"); document.querySelector("#system-status").classList.add("online"); document.querySelector("#system-status").lastChild.textContent = " máy chấm sẵn sàng"; } catch (_) { document.querySelector("#system-status").lastChild.textContent = " máy chấm chưa phản hồi"; }
+        try { state.system = await api("/api/v1/system/info"); document.querySelector("#system-status").classList.add("online"); document.querySelector("#system-status").lastChild.textContent = " máy chấm sẵn sàng"; } catch (_) { document.querySelector("#system-status").lastChild.textContent = " máy chấm chưa phản hồi"; }
         await render();
     }
 

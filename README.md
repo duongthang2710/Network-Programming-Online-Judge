@@ -36,9 +36,12 @@ Các endpoint nền tảng sau khi chạy:
 - `GET http://localhost:8080/api/v1/auth/csrf`
 - `GET http://localhost:8080/api/v1/questions`
 - `GET http://localhost:8080/api/v1/questions/{alias}`
-- `POST http://localhost:8080/api/v1/attempts` (cần session và CSRF token)
+- `POST http://localhost:8080/api/v1/questions/{alias}/access` (tự cấp/lấy lại qCode luyện tập ổn định)
+- `POST http://localhost:8080/api/v1/exams/{templateId}/sessions` (tự cấp qCode riêng cho từng câu thi)
 
-Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau đó gửi giá trị qua header `X-XSRF-TOKEN` cho các request thay đổi dữ liệu. Runtime qCode chỉ xuất hiện trong response tạo attempt; server chỉ lưu SHA-256 và mỗi qCode chỉ claim được một lần.
+Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau đó gửi giá trị qua header `X-XSRF-TOKEN` cho các request thay đổi dữ liệu. qCode luyện tập được lưu ổn định theo tài khoản + version bài; đăng xuất hoặc mở lại vẫn giữ nguyên. Mỗi lượt thi có scope riêng nên cùng một câu trong lượt thi khác sẽ nhận qCode khác. Mỗi lần client kết nối bằng qCode hợp lệ, hệ thống tạo một execution attempt mới để chấm và lưu lịch sử.
+
+Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` hiển thị trực tiếp WSDL PTIT tại Exam Server `36.50.135.242:2221` (có thể đổi bằng `PTIT_WSDL_HOST`). Lưu ý PTIT chỉ chấp nhận mã sinh viên/qCode do chính PTIT cấp; qCode do NPOJ local cấp chỉ được máy chấm local xác thực. Các bài `SOAP_*` vẫn trỏ về SOAP server local.
 
 Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Coverage manifest riêng tư tại `QUESTION_COVERAGE_PATH` chỉ chứa alias, checksum, implementation key và tham số generator; cả hai tệp đều nằm trong volume `question/` bị Git ignore. Đặt `QUESTION_BANK_REQUIRED=true` và `QUESTION_COVERAGE_REQUIRED=true` ở production để fail-fast nếu volume chưa được mount hoặc coverage chưa sẵn sàng.
 

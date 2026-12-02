@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import vn.edu.ptit.npoj.application.exam.ExamService;
+import vn.edu.ptit.npoj.application.attempt.ExamServerResolver;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
 import vn.edu.ptit.npoj.security.JudgePrincipal;
@@ -23,7 +24,11 @@ import vn.edu.ptit.npoj.web.attempt.StartAttemptResponse;
 @RequestMapping("/api/v1/exams")
 public class ExamController {
     private final ExamService service;
-    public ExamController(ExamService service) { this.service = service; }
+    private final ExamServerResolver serverResolver;
+    public ExamController(ExamService service, ExamServerResolver serverResolver) {
+        this.service = service;
+        this.serverResolver = serverResolver;
+    }
 
     @GetMapping List<ExamTemplate> templates() { return service.templates(); }
 
@@ -41,6 +46,13 @@ public class ExamController {
     StartAttemptResponse startItem(@AuthenticationPrincipal JudgePrincipal principal,
             @PathVariable UUID sessionId, @PathVariable @Min(1) int position) {
         return StartAttemptResponse.from(service.startItem(principal.userId(), sessionId, position));
+    }
+
+    @PostMapping("/sessions/{sessionId}/items/{position}/access")
+    ExamItemAccessResponse accessItem(@AuthenticationPrincipal JudgePrincipal principal,
+            @PathVariable UUID sessionId, @PathVariable @Min(1) int position) {
+        var result = service.accessItem(principal.userId(), sessionId, position);
+        return ExamItemAccessResponse.from(result, serverResolver.resolve(result.target().protocolType()));
     }
 
     @PostMapping("/sessions/{sessionId}/finish")

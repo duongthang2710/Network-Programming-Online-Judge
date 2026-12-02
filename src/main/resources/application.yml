@@ -45,6 +45,7 @@ app:
   name: Network Programming Online Judge
   version: '@project.version@'
   public-host: ${PUBLIC_HOST:localhost}
+  ptit-wsdl-host: ${PTIT_WSDL_HOST:36.50.135.242}
   question-bank:
     path: ${QUESTION_BANK_PATH:question/N.md}
     required: ${QUESTION_BANK_REQUIRED:false}

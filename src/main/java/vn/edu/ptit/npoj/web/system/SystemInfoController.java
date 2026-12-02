@@ -20,7 +20,9 @@ public class SystemInfoController {
         return new SystemInfoResponse(
                 applicationProperties.name(),
                 applicationProperties.version(),
-                "UP"
+                "UP",
+                applicationProperties.publicHost(),
+                applicationProperties.ptitWsdlHost()
         );
     }
 }

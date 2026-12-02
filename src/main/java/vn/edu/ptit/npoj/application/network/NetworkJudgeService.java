@@ -63,28 +63,25 @@ public class NetworkJudgeService implements NetworkJudge {
         if (protocolTypes == null || protocolTypes.isEmpty()) {
             throw failure("PROTOCOL_REQUIRED", "At least one protocol is required");
         }
-        boolean correlated = protocolTypes.stream().allMatch(this::isCorrelated);
-        if (correlated) {
-            String normalizedStudentCode = studentCode == null
-                    ? ""
-                    : studentCode.trim().toUpperCase(Locale.ROOT);
-            String normalizedQCode = qCode == null ? "" : qCode.trim();
-            String qCodeHash = qCodeHasher.hash(normalizedQCode);
-            var reusable = protocolTypes.size() == 1
-                    ? networkRepository.findReusableChallenge(
-                            normalizedStudentCode, qCodeHash,
-                            protocolTypes.iterator().next(), clock.instant())
-                    : networkRepository.findReusableChallengeAny(
-                            normalizedStudentCode, qCodeHash, protocolTypes, clock.instant());
-            if (reusable.isPresent()) {
-                var existing = reusable.orElseThrow();
-                return new NetworkChallenge(
-                        existing.attemptId(),
-                        existing.requestId(),
-                        existing.payload(),
-                        existing.protocolType()
-                );
-            }
+        String normalizedStudentCode = studentCode == null
+                ? ""
+                : studentCode.trim().toUpperCase(Locale.ROOT);
+        String normalizedQCode = qCode == null ? "" : qCode.trim();
+        String qCodeHash = qCodeHasher.hash(normalizedQCode);
+        var reusable = protocolTypes.size() == 1
+                ? networkRepository.findReusableChallenge(
+                        normalizedStudentCode, qCodeHash,
+                        protocolTypes.iterator().next(), clock.instant())
+                : networkRepository.findReusableChallengeAny(
+                        normalizedStudentCode, qCodeHash, protocolTypes, clock.instant());
+        if (reusable.isPresent()) {
+            var existing = reusable.orElseThrow();
+            return new NetworkChallenge(
+                    existing.attemptId(),
+                    existing.requestId(),
+                    existing.payload(),
+                    existing.protocolType()
+            );
         }
         var attempt = claimService.claim(studentCode, qCode);
         var question = networkRepository.findQuestion(attempt.questionVersionId())

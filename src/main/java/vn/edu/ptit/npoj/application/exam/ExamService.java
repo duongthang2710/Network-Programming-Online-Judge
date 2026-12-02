@@ -7,10 +7,12 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.ptit.npoj.application.attempt.AttemptService;
 import vn.edu.ptit.npoj.application.attempt.StartAttemptResult;
+import vn.edu.ptit.npoj.application.attempt.QuestionAccessService;
 import vn.edu.ptit.npoj.domain.exam.ExamRepository;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
@@ -21,10 +23,24 @@ public class ExamService {
     private static final Set<String> POLICIES = Set.of("AFTER_FINISH", "AFTER_DEADLINE", "NONE");
     private final ExamRepository repository;
     private final AttemptService attemptService;
+    private final QuestionAccessService questionAccessService;
     private final Clock clock;
 
-    public ExamService(ExamRepository repository, AttemptService attemptService, Clock clock) {
-        this.repository = repository; this.attemptService = attemptService; this.clock = clock;
+    @Autowired
+    public ExamService(
+            ExamRepository repository,
+            AttemptService attemptService,
+            QuestionAccessService questionAccessService,
+            Clock clock
+    ) {
+        this.repository = repository;
+        this.attemptService = attemptService;
+        this.questionAccessService = questionAccessService;
+        this.clock = clock;
+    }
+
+    ExamService(ExamRepository repository, AttemptService attemptService, Clock clock) {
+        this(repository, attemptService, null, clock);
     }
 
     public List<ExamTemplate> templates() { return repository.findActiveTemplates(); }
@@ -56,7 +72,18 @@ public class ExamService {
         if (template.questionCount() == 0) throw conflict("EMPTY_EXAM", "Exam has no questions");
         var now = clock.instant();
         UUID id = repository.createSession(templateId, userId, now, now.plusSeconds(template.durationSeconds()));
+        provisionAccesses(userId, id, now);
         return session(userId, id);
+    }
+
+    private void provisionAccesses(UUID userId, UUID sessionId, java.time.Instant now) {
+        if (questionAccessService == null) return;
+        for (var target : repository.findAccessTargets(sessionId, userId, now)) {
+            var access = questionAccessService.exam(userId, target);
+            if (!repository.attachAccess(sessionId, target.position(), access.id())) {
+                throw conflict("EXAM_QCODE_ALLOCATION_FAILED", "Could not attach qCode to exam item");
+            }
+        }
     }
 
     public ExamSession session(UUID userId, UUID sessionId) {
@@ -72,6 +99,17 @@ public class ExamService {
             throw conflict("EXAM_ITEM_ALREADY_STARTED", "Exam item already has an attempt");
         }
         return attempt;
+    }
+
+    @Transactional
+    public ExamItemAccessResult accessItem(UUID userId, UUID sessionId, int position) {
+        var target = repository.findAccessTarget(sessionId, userId, position, clock.instant())
+                .orElseThrow(() -> conflict("EXAM_ITEM_UNAVAILABLE", "Exam item is closed or expired"));
+        var access = questionAccessService.exam(userId, target);
+        if (!repository.attachAccess(sessionId, position, access.id())) {
+            throw conflict("EXAM_QCODE_ALLOCATION_FAILED", "Could not attach qCode to exam item");
+        }
+        return new ExamItemAccessResult(target, access);
     }
 
     @Transactional

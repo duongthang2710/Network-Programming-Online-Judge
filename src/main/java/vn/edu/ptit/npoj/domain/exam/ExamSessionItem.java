@@ -11,6 +11,8 @@ public record ExamSessionItem(
         String questionTitle,
         ProtocolType protocolType,
         int points,
+        UUID questionAccessId,
+        String qCode,
         UUID attemptId,
         Verdict verdict
 ) { }

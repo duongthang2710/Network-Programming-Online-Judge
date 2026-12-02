@@ -50,6 +50,6 @@ class AttemptClaimServiceTest {
 
         assertThatThrownBy(() -> service.claim("B21DCCN001", "invalid!"))
                 .isInstanceOf(ApiException.class)
-                .hasMessageContaining("invalid, expired, or already used");
+                .hasMessageContaining("invalid or expired");
     }
 }

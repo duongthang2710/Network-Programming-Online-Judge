@@ -34,7 +34,7 @@ class RmiServerLifecycleTest {
                 .thenReturn(new NetworkChallenge(UUID.randomUUID(), null, "1,2,3,2,1,2", ProtocolType.RMI_BYTE));
         var lifecycle = new RmiServerLifecycle(
                 new RemoteProtocolProperties(true, registryPort, objectPort, 0),
-                new ApplicationProperties("test", "1", "127.0.0.1"),
+                new ApplicationProperties("test", "1", "127.0.0.1", "36.50.135.242"),
                 new RmiByteServiceAdapter(judge),
                 new RmiDataServiceAdapter(judge),
                 new RmiCharacterServiceAdapter(judge),
