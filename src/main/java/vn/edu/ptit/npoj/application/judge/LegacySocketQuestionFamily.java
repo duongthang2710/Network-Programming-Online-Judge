@@ -56,7 +56,10 @@ public class LegacySocketQuestionFamily implements QuestionHandlerFamily {
 
     private static GeneratedChallenge generate(String alias, SplittableRandom random) {
         return switch (alias) {
-            case "JNP-600" -> challenge("ptit.edu,example.com,fit.edu,portal.vn", "ptit.edu,fit.edu");
+            case "JNP-600" -> challenge(
+                    "ptit.edu, example.com, fit.edu, portal.vn",
+                    "ptit.edu, fit.edu"
+            );
             case "JNP-700" -> challenge("2|5|9|11", "27");
             case "JNP-701" -> challenge("1,3,9,19,33,20", "1,19,20");
             case "JNP-702" -> challenge("1,3,9,19,33,20", "20,5");

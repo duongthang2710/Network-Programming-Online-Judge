@@ -31,4 +31,19 @@ class LegacySocketQuestionFamilyTest {
                     .isEqualTo("ACCEPTED");
         }
     }
+
+    @Test
+    void jnp600UsesPtitCommaSpaceFormatting() {
+        var handler = family.handlers().stream()
+                .filter(candidate -> candidate.alias().equals("JNP-600"))
+                .findFirst()
+                .orElseThrow();
+        var challenge = handler.generate(1L);
+
+        assertThat(challenge.payload())
+                .isEqualTo("ptit.edu, example.com, fit.edu, portal.vn");
+        assertThat(challenge.expectedAnswer()).isEqualTo("ptit.edu, fit.edu");
+        assertThat(handler.judge(challenge.expectedAnswer(), "ptit.edu,fit.edu").name())
+                .isEqualTo("WRONG_ANSWER");
+    }
 }
