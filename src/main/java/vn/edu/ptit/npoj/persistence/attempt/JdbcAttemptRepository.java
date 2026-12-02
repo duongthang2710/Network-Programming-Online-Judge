@@ -17,6 +17,7 @@ import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryItem;
 import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.attempt.QuestionAttemptCommunication;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
@@ -123,6 +124,50 @@ public class JdbcAttemptRepository implements AttemptRepository {
                 Long.class
         );
         return new AttemptHistoryPage(content, page, size, total == null ? 0 : total);
+    }
+
+    @Override
+    public List<QuestionAttemptCommunication> findPracticeCommunications(
+            UUID userId,
+            String questionAlias,
+            int limit
+    ) {
+        return jdbcTemplate.query(
+                """
+                SELECT a.id, a.verdict,
+                       a.input_json ->> 'payload' AS input,
+                       a.expected_json ->> 'answer' AS expected,
+                       a.submitted_json ->> 'answer' AS submitted,
+                       a.started_at, a.finished_at
+                FROM attempt a
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                JOIN question_access qa
+                  ON qa.user_id = a.user_id
+                 AND qa.question_version_id = a.question_version_id
+                 AND qa.qcode_hash = a.runtime_qcode_hash
+                 AND qa.scope_type = 'PRACTICE'
+                WHERE a.user_id = :userId
+                  AND q.alias = :questionAlias
+                  AND a.state = 'CLOSED'
+                ORDER BY a.finished_at DESC, a.id DESC
+                LIMIT :limit
+                """,
+                Map.of(
+                        "userId", userId,
+                        "questionAlias", questionAlias,
+                        "limit", limit
+                ),
+                (resultSet, rowNumber) -> new QuestionAttemptCommunication(
+                        resultSet.getObject("id", UUID.class),
+                        Verdict.valueOf(resultSet.getString("verdict")),
+                        resultSet.getString("input"),
+                        resultSet.getString("expected"),
+                        resultSet.getString("submitted"),
+                        resultSet.getObject("started_at", OffsetDateTime.class).toInstant(),
+                        resultSet.getObject("finished_at", OffsetDateTime.class).toInstant()
+                )
+        );
     }
 
     @Override

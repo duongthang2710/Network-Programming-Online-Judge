@@ -279,6 +279,7 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
     public boolean close(
             UUID attemptId,
             int expectedVersion,
+            String submittedAnswer,
             Verdict verdict,
             String errorCode,
             java.time.Instant finishedAt
@@ -286,6 +287,7 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
         Map<String, Object> parameters = new HashMap<>();
         parameters.put("attemptId", attemptId);
         parameters.put("expectedVersion", expectedVersion);
+        parameters.put("submittedAnswer", submittedAnswer);
         parameters.put("verdict", verdict.name());
         parameters.put("errorCode", errorCode);
         parameters.put("finishedAt", utc(finishedAt));
@@ -293,6 +295,10 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                 """
                 UPDATE attempt
                 SET state = 'CLOSED', verdict = :verdict, error_code = :errorCode,
+                    submitted_json = CASE
+                        WHEN :submittedAnswer IS NULL THEN NULL
+                        ELSE jsonb_build_object('answer', CAST(:submittedAnswer AS TEXT))
+                    END,
                     finished_at = :finishedAt, version = version + 1
                 WHERE id = :attemptId
                   AND state = 'AWAITING_ANSWER'

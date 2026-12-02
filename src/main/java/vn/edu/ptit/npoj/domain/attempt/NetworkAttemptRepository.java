@@ -63,6 +63,7 @@ public interface NetworkAttemptRepository {
     boolean close(
             UUID attemptId,
             int expectedVersion,
+            String submittedAnswer,
             Verdict verdict,
             String errorCode,
             Instant finishedAt

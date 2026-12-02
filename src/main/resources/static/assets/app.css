@@ -134,6 +134,25 @@ h3 { font-size: 1.2rem; }
 .side-panel dl { display: grid; grid-template-columns: auto 1fr; gap: .6rem .8rem; margin: 0; font-size: .84rem; }
 .side-panel dt { color: var(--muted); }
 .side-panel dd { margin: 0; text-align: right; font-family: var(--utility); font-size: .75rem; }
+.communication-panel { margin-top: 1.5rem; padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid var(--wire); border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(23, 34, 59, .06); }
+.communication-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; }
+.communication-header h2 { display: flex; align-items: center; gap: .65rem; margin: 0; font-family: var(--body); font-size: 1rem; letter-spacing: 0; }
+.communication-header h2 span { color: var(--muted); font-family: var(--utility); }
+.communication-refresh { display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ink); cursor: pointer; font-size: 1.25rem; }
+.communication-refresh:hover { background: #edf2fb; color: var(--signal-blue); }
+.communication-refresh[disabled] { opacity: .45; cursor: wait; }
+#question-communications { display: grid; gap: .75rem; }
+.communication-entry { padding: 1rem; border: 1px solid var(--wire); border-radius: 10px; background: #fff; }
+.communication-result { display: grid; grid-template-columns: auto auto 1fr; align-items: center; gap: .55rem; margin-bottom: .85rem; }
+.communication-check { display: grid; place-items: center; width: 17px; height: 17px; border: 1px solid currentColor; border-radius: 50%; color: var(--success); font-size: .66rem; font-weight: 800; }
+.communication-verdict { padding: .25rem .65rem; border-radius: 999px; background: #dff5ec; color: #0c7058; font-size: .75rem; font-weight: 700; }
+.communication-entry[data-verdict="rejected"] .communication-check { color: var(--danger); }
+.communication-entry[data-verdict="rejected"] .communication-verdict { background: #fff0f0; color: var(--danger); }
+.communication-result time { justify-self: end; color: var(--muted); font-family: var(--utility); font-size: .68rem; }
+.communication-entry pre { margin: 0; overflow-x: auto; padding: .85rem; border-radius: 7px; background: #f6f8fb; color: #263249; font-family: var(--utility); font-size: .72rem; line-height: 1.85; white-space: pre-wrap; word-break: break-word; }
+.communication-entry pre span { color: var(--ink); font-weight: 700; }
+.communication-empty, .communication-loading { display: grid; gap: .25rem; padding: 2rem 1rem; border: 1px dashed var(--wire-dark); border-radius: 9px; color: var(--muted); text-align: center; }
+.communication-empty b { color: var(--ink); }
 .version-list { display: grid; gap: .5rem; }
 .admin-exam-builder { margin-top: 1rem; border: 1px solid var(--wire); border-radius: 12px; background: #fff; }
 .admin-exam-builder summary { padding: 1rem; cursor: pointer; font-weight: 700; }
@@ -202,6 +221,8 @@ h3 { font-size: 1.2rem; }
     .question-title { grid-column: 1 / -1; grid-row: 2; }
     .question-row .protocol-tag { grid-column: 1; grid-row: 3; }
     .question-row .level-tag { grid-column: 2; grid-row: 1; }
+    .communication-result { grid-template-columns: auto 1fr; }
+    .communication-result time { grid-column: 1 / -1; justify-self: start; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -17,6 +17,7 @@ import vn.edu.ptit.npoj.config.AttemptProperties;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
+import vn.edu.ptit.npoj.domain.attempt.QuestionAttemptCommunication;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.question.QuestionDetail;
 import vn.edu.ptit.npoj.domain.question.QuestionSupportStatus;
@@ -75,5 +76,29 @@ class AttemptServiceTest {
 
         assertThat(service.history(userId, 2, 10)).isSameAs(expected);
         verify(repository).findHistoryByUserId(userId, 2, 10);
+    }
+
+    @Test
+    void delegatesQuestionCommunicationsWithinCurrentUserScope() {
+        var catalog = mock(QuestionCatalogService.class);
+        var repository = mock(AttemptRepository.class);
+        var userId = UUID.randomUUID();
+        var communication = new QuestionAttemptCommunication(
+                UUID.randomUUID(), vn.edu.ptit.npoj.domain.attempt.Verdict.ACCEPTED,
+                "ptit.edu, example.com", "ptit.edu", "ptit.edu",
+                Instant.EPOCH, Instant.EPOCH.plusSeconds(1)
+        );
+        when(repository.findPracticeCommunications(userId, "JNP-600", 20))
+                .thenReturn(java.util.List.of(communication));
+        when(catalog.getByAlias("JNP-600")).thenReturn(mock(QuestionDetail.class));
+        var service = new AttemptService(
+                catalog, repository, mock(AttemptCreationService.class),
+                mock(RuntimeQCodeGenerator.class), new RuntimeQCodeHasher(),
+                new AttemptProperties(Duration.ofMinutes(10), Duration.ofSeconds(30)),
+                Clock.systemUTC());
+
+        assertThat(service.practiceCommunications(userId, "JNP-600", 20))
+                .containsExactly(communication);
+        verify(repository).findPracticeCommunications(userId, "JNP-600", 20);
     }
 }

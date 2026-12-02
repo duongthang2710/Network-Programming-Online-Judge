@@ -15,6 +15,12 @@ public interface AttemptRepository {
 
     AttemptHistoryPage findHistoryByUserId(UUID userId, int page, int size);
 
+    List<QuestionAttemptCommunication> findPracticeCommunications(
+            UUID userId,
+            String questionAlias,
+            int limit
+    );
+
     Optional<Attempt> claimByStudentCodeAndQCodeHash(
             String studentCode,
             String qCodeHash,

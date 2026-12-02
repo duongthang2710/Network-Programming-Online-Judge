@@ -55,4 +55,13 @@ public class AttemptController {
     ) {
         return AttemptResponse.from(service.get(principal.userId(), attemptId));
     }
+
+    @GetMapping("/questions/{questionAlias}")
+    java.util.List<vn.edu.ptit.npoj.domain.attempt.QuestionAttemptCommunication> communications(
+            @AuthenticationPrincipal JudgePrincipal principal,
+            @PathVariable String questionAlias,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(50) int limit
+    ) {
+        return service.practiceCommunications(principal.userId(), questionAlias, limit);
+    }
 }

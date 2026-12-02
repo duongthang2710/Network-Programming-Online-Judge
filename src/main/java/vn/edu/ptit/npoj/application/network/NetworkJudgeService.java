@@ -190,7 +190,8 @@ public class NetworkJudgeService implements NetworkJudge {
     public void fail(UUID attemptId, Verdict verdict, String errorCode) {
         networkRepository.findAwaitingById(attemptId).ifPresent(snapshot -> {
             if (networkRepository.close(
-                    snapshot.attemptId(), snapshot.version(), verdict, errorCode, clock.instant()
+                    snapshot.attemptId(), snapshot.version(), null,
+                    verdict, errorCode, clock.instant()
             )) {
                 attemptRepository.appendEvent(
                         attemptId, "TRANSPORT", "ATTEMPT_FAILED", clock.instant()
@@ -222,7 +223,7 @@ public class NetworkJudgeService implements NetworkJudge {
         }
 
         boolean closed = networkRepository.close(
-                snapshot.attemptId(), snapshot.version(), verdict, errorCode, now
+                snapshot.attemptId(), snapshot.version(), answer, verdict, errorCode, now
         );
         if (!closed) {
             return Verdict.REPLAY_REJECTED;

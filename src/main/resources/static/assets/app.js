@@ -157,12 +157,41 @@
             const accessPanel = access
                 ? `<h3>Thông tin làm bài</h3><p>qCode luyện tập này được giữ nguyên khi bạn thoát hoặc mở lại bài.</p><dl><dt>qCode</dt><dd><code class="attempt-code">${escapeHtml(access.qCode)}</code></dd><dt>Exam Server</dt><dd><strong>${escapeHtml(access.examServer)}</strong></dd><dt>Endpoint</dt><dd><code>${escapeHtml(access.endpoint)}</code></dd></dl><button class="button button-secondary" id="copy-code">Sao chép qCode</button><button class="button button-quiet" id="copy-endpoint">Sao chép endpoint</button>${access.externalServer ? `<p class="auth-note">WSDL được truy cập trực tiếp từ Exam Server PTIT. Server PTIT chỉ chấp nhận mã sinh viên/qCode do PTIT cấp; qCode local dùng với máy chấm của hệ thống này.</p>` : ""}`
                 : "";
-            main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section>${accessPanel}</section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div>`;
+            main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section>${accessPanel}</section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div><section class="communication-panel" aria-labelledby="communication-title"><header class="communication-header"><h2 id="communication-title"><span aria-hidden="true">☷</span> Lịch sử giao tiếp</h2><button class="communication-refresh" id="refresh-communications" type="button" aria-label="Làm mới lịch sử giao tiếp" title="Làm mới">↻</button></header><div id="question-communications"><div class="communication-loading">Đang đọc lịch sử…</div></div></section>`;
             if (access) {
                 document.querySelector("#copy-code").onclick = () => copyText(access.qCode, "Đã sao chép qCode");
                 document.querySelector("#copy-endpoint").onclick = () => copyText(access.endpoint, "Đã sao chép endpoint");
             }
+            document.querySelector("#refresh-communications").onclick = () => loadQuestionCommunications(alias);
+            await loadQuestionCommunications(alias);
         } catch (error) { errorView("Không mở được đề bài", error.message); }
+    }
+
+    async function loadQuestionCommunications(alias) {
+        const target = document.querySelector("#question-communications");
+        const refresh = document.querySelector("#refresh-communications");
+        if (!target) return;
+        if (refresh) refresh.disabled = true;
+        try {
+            const communications = await api(`/api/v1/attempts/questions/${encodeURIComponent(alias)}?limit=20`);
+            if (!communications.length) {
+                target.innerHTML = `<div class="communication-empty"><b>Chưa có giao tiếp</b><span>Chạy client với qCode của bài, sau đó nhấn làm mới để xem kết quả.</span></div>`;
+                return;
+            }
+            target.innerHTML = communications.map(item => {
+                const accepted = item.verdict === "ACCEPTED";
+                const label = accepted ? "Accepted" : item.verdict.split("_").map(word => word.charAt(0) + word.slice(1).toLowerCase()).join(" ");
+                const timestamp = new Date(item.finishedAt || item.startedAt).toLocaleString("vi-VN", { hour12: false });
+                const value = (content, fallback = "—") => escapeHtml(content == null || content === "" ? fallback : content);
+                return `<article class="communication-entry" data-verdict="${accepted ? "accepted" : "rejected"}"><div class="communication-result"><span class="communication-check" aria-hidden="true">${accepted ? "✓" : "×"}</span><span class="communication-verdict">${escapeHtml(label)}</span><time datetime="${escapeHtml(item.finishedAt || item.startedAt)}">${escapeHtml(timestamp)}</time></div><pre><span>| Input:</span> ${value(item.input, "Không có dữ liệu đầu vào")}
+<span>| Expected:</span> ${value(item.expected, "Không có dữ liệu kỳ vọng")}
+<span>| Submitted:</span> ${value(item.submitted, "Không được lưu ở phiên bản trước")}</pre></article>`;
+            }).join("");
+        } catch (error) {
+            target.innerHTML = `<div class="communication-empty"><b>Không tải được lịch sử</b><span>${escapeHtml(error.message)}</span></div>`;
+        } finally {
+            if (refresh) refresh.disabled = false;
+        }
     }
 
     async function copyText(value, message) {
@@ -396,8 +425,7 @@
         if (section === "home") homeView();
         else if (section === "login" || section === "register") authView(section);
         else if (section === "questions" && id) await questionView(decodeURIComponent(id));
-        else if (section === "attempts" && id) attemptView(id);
-        else if (section === "attempts") await attemptHistoryView();
+        else if (section === "attempts") { location.hash = "#/catalog"; return; }
         else if (section === "exams" && id) await examSessionView(id);
         else if (section === "exams") await examsView();
         else if (section === "admin") await adminView(id ? decodeURIComponent(id) : "");

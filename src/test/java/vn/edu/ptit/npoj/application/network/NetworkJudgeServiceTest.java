@@ -76,12 +76,12 @@ class NetworkJudgeServiceTest {
                 expected, NOW.plusSeconds(600), 2
         );
         when(network.findAwaitingById(attemptId)).thenReturn(Optional.of(snapshot));
-        when(network.close(attemptId, 2, Verdict.ACCEPTED, null, NOW)).thenReturn(true);
+        when(network.close(attemptId, 2, expected, Verdict.ACCEPTED, null, NOW)).thenReturn(true);
 
         assertThat(challenge.payload()).isEqualTo(handler.generate(42L).payload());
         assertThat(service.submitTcp(attemptId, expected, ProtocolType.TCP_BYTE_RAW))
                 .isEqualTo(Verdict.ACCEPTED);
-        verify(network).close(attemptId, 2, Verdict.ACCEPTED, null, NOW);
+        verify(network).close(attemptId, 2, expected, Verdict.ACCEPTED, null, NOW);
     }
 
     @Test
@@ -155,7 +155,7 @@ class NetworkJudgeServiceTest {
         when(network.findAwaitingByCredentialsAny(
                 "B21DCCN001", hasher.hash("CharCode"), protocols))
                 .thenReturn(Optional.of(snapshot));
-        when(network.close(attemptId, 2, Verdict.ACCEPTED, null, NOW)).thenReturn(true);
+        when(network.close(attemptId, 2, "answer", Verdict.ACCEPTED, null, NOW)).thenReturn(true);
         var service = new NetworkJudgeService(
                 mock(AttemptClaimService.class), attempts, network,
                 new QuestionHandlerRegistry(List.of(handler)), mock(RequestIdGenerator.class),
@@ -164,6 +164,6 @@ class NetworkJudgeServiceTest {
         assertThat(service.submitForCredentialsOneOf(
                 "b21dccn001", "CharCode", "answer", protocols))
                 .isEqualTo(Verdict.ACCEPTED);
-        verify(network).close(attemptId, 2, Verdict.ACCEPTED, null, NOW);
+        verify(network).close(attemptId, 2, "answer", Verdict.ACCEPTED, null, NOW);
     }
 }

@@ -11,6 +11,7 @@ import vn.edu.ptit.npoj.config.AttemptProperties;
 import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.AttemptHistoryPage;
+import vn.edu.ptit.npoj.domain.attempt.QuestionAttemptCommunication;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.question.QuestionSupportStatus;
 import vn.edu.ptit.npoj.web.error.ApiException;
@@ -99,5 +100,14 @@ public class AttemptService {
 
     public AttemptHistoryPage history(UUID userId, int page, int size) {
         return repository.findHistoryByUserId(userId, page, size);
+    }
+
+    public java.util.List<QuestionAttemptCommunication> practiceCommunications(
+            UUID userId,
+            String questionAlias,
+            int limit
+    ) {
+        questionCatalogService.getByAlias(questionAlias);
+        return repository.findPracticeCommunications(userId, questionAlias, limit);
     }
 }

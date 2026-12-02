@@ -124,6 +124,25 @@ class DatabaseMigrationTest {
                 )
         );
 
+        jdbc.update(
+                """
+                INSERT INTO question_access (
+                    id, user_id, question_version_id, scope_type, scope_key,
+                    qcode, qcode_hash, created_at
+                ) VALUES (
+                    :id, :userId, :questionVersionId, 'PRACTICE', 'PRACTICE',
+                    'Ab3dE7xY', :qCodeHash, :now
+                )
+                """,
+                Map.of(
+                        "id", UUID.randomUUID(),
+                        "userId", userId,
+                        "questionVersionId", questionVersionId,
+                        "qCodeHash", "b".repeat(64),
+                        "now", OffsetDateTime.ofInstant(now, ZoneOffset.UTC)
+                )
+        );
+
         var activeAttempt = attempt(
                 userId,
                 questionVersionId,
@@ -153,11 +172,19 @@ class DatabaseMigrationTest {
         )).get().extracting("requestId", "payload").containsExactly("ReqId999", "1,2,3");
         var awaiting = networkAttempts.findAwaitingById(activeAttempt.id()).orElseThrow();
         assertThat(networkAttempts.close(
-                activeAttempt.id(), awaiting.version(), Verdict.ACCEPTED, null, now
+                activeAttempt.id(), awaiting.version(), "6", Verdict.ACCEPTED, null, now
         )).isTrue();
         assertThat(networkAttempts.close(
-                activeAttempt.id(), awaiting.version(), Verdict.WRONG_ANSWER, null, now
+                activeAttempt.id(), awaiting.version(), "7", Verdict.WRONG_ANSWER, null, now
         )).isFalse();
+        assertThat(attempts.findPracticeCommunications(
+                userId, source.alias(), 20
+        )).singleElement().satisfies(communication -> {
+            assertThat(communication.input()).isEqualTo("1,2,3");
+            assertThat(communication.expected()).isEqualTo("6");
+            assertThat(communication.submitted()).isEqualTo("6");
+            assertThat(communication.verdict()).isEqualTo(Verdict.ACCEPTED);
+        });
 
         var overdueAttempt = attempt(
                 userId,
