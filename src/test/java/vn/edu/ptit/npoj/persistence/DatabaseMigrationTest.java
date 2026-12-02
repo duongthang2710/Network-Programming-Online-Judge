@@ -165,6 +165,12 @@ class DatabaseMigrationTest {
             assertThat(target.position()).isEqualTo(1);
             assertThat(target.questionAlias()).isEqualTo(source.alias());
         });
+        assertThat(exams.findSession(examSessionId, userId, now))
+                .get()
+                .satisfies(session -> assertThat(session.items())
+                        .singleElement()
+                        .satisfies(item -> assertThat(item.statementHtml())
+                                .isEqualTo("<p>Test-only statement</p>")));
 
         jdbc.update(
                 """

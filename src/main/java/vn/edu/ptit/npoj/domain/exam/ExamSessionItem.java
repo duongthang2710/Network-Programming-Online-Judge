@@ -9,6 +9,7 @@ public record ExamSessionItem(
         int position,
         String questionAlias,
         String questionTitle,
+        String statementHtml,
         ProtocolType protocolType,
         int points,
         UUID questionAccessId,

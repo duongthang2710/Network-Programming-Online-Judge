@@ -9,7 +9,18 @@ import java.util.Set;
 public interface ExamRepository {
     List<ExamTemplate> findActiveTemplates();
     Optional<ExamTemplate> findActiveTemplate(UUID templateId);
+    List<String> findTemplateQuestionAliases(UUID templateId);
     UUID createTemplate(String code, String title, int durationSeconds, String reviewPolicy, Instant now);
+    boolean updateTemplate(
+            UUID templateId,
+            String code,
+            String title,
+            int durationSeconds,
+            String reviewPolicy,
+            Instant now
+    );
+    void clearTemplateItems(UUID templateId);
+    boolean archiveTemplate(UUID templateId, Instant now);
     int addTemplateQuestions(UUID templateId, List<String> aliases, int pointsEach);
     int addTemplateRandomSlots(
             UUID templateId,

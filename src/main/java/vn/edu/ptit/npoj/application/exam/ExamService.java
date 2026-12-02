@@ -18,7 +18,9 @@ import vn.edu.ptit.npoj.application.attempt.AttemptService;
 import vn.edu.ptit.npoj.application.attempt.StartAttemptResult;
 import vn.edu.ptit.npoj.application.attempt.QuestionAccessService;
 import vn.edu.ptit.npoj.domain.exam.ExamRepository;
+import vn.edu.ptit.npoj.domain.exam.AdminExamTemplate;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
+import vn.edu.ptit.npoj.domain.exam.ExamSessionItem;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
 import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
 import vn.edu.ptit.npoj.domain.exam.ExamSessionQuestionSelection;
@@ -56,6 +58,22 @@ public class ExamService {
     }
 
     public List<ExamTemplate> templates() { return repository.findActiveTemplates(); }
+
+    public List<AdminExamTemplate> adminTemplates() {
+        return repository.findActiveTemplates().stream().map(template -> {
+            var aliases = repository.findTemplateQuestionAliases(template.id());
+            var slots = repository.findTemplateRandomSlots(template.id());
+            String selectionMode = slots.isEmpty() ? "MANUAL" : "RANDOM";
+            int pointsEach = slots.isEmpty()
+                    ? template.questionCount() == 0 ? 10 : template.totalPoints() / template.questionCount()
+                    : slots.get(0).points();
+            return new AdminExamTemplate(
+                    template.id(), template.code(), template.title(), template.durationSeconds(),
+                    template.reviewPolicy(), template.questionCount(), template.totalPoints(),
+                    selectionMode, aliases, slots, pointsEach
+            );
+        }).toList();
+    }
 
     @Transactional
     public ExamTemplate createTemplate(
@@ -103,6 +121,56 @@ public class ExamService {
             throw conflict("EXAM_QUESTION_NOT_FOUND", "At least one question alias is unavailable");
         }
         return repository.findActiveTemplate(id).orElseThrow();
+    }
+
+    @Transactional
+    public ExamTemplate updateTemplate(
+            UUID templateId,
+            String code,
+            String title,
+            int durationSeconds,
+            String rawPolicy,
+            String rawSelectionMode,
+            List<String> rawAliases,
+            List<ExamQuestionRandomFilter> rawRandomFilters,
+            int pointsEach
+    ) {
+        repository.findActiveTemplate(templateId).orElseThrow(this::notFound);
+        String policy = rawPolicy.toUpperCase(Locale.ROOT);
+        if (!POLICIES.contains(policy)) throw conflict("INVALID_REVIEW_POLICY", "Unknown review policy");
+        String selectionMode = rawSelectionMode == null || rawSelectionMode.isBlank()
+                ? "MANUAL"
+                : rawSelectionMode.trim().toUpperCase(Locale.ROOT);
+        if (!SELECTION_MODES.contains(selectionMode)) {
+            throw conflict("INVALID_EXAM_SELECTION_MODE", "Selection mode must be MANUAL or RANDOM");
+        }
+        List<String> aliases = normalizeManualAliases(rawAliases, selectionMode);
+        List<ExamQuestionRandomFilter> randomFilters = normalizeRandomFilters(
+                rawRandomFilters, selectionMode
+        );
+        var now = clock.instant();
+        if (!repository.updateTemplate(
+                templateId,
+                code.trim().toUpperCase(Locale.ROOT),
+                title.trim(),
+                durationSeconds,
+                policy,
+                now
+        )) throw notFound();
+        repository.clearTemplateItems(templateId);
+        int inserted = "RANDOM".equals(selectionMode)
+                ? repository.addTemplateRandomSlots(templateId, randomFilters, pointsEach)
+                : repository.addTemplateQuestions(templateId, aliases, pointsEach);
+        int expected = "RANDOM".equals(selectionMode) ? randomFilters.size() : aliases.size();
+        if (inserted != expected) {
+            throw conflict("EXAM_QUESTION_NOT_FOUND", "At least one question alias is unavailable");
+        }
+        return repository.findActiveTemplate(templateId).orElseThrow(this::notFound);
+    }
+
+    @Transactional
+    public void deleteTemplate(UUID templateId) {
+        if (!repository.archiveTemplate(templateId, clock.instant())) throw notFound();
     }
 
     @Transactional
@@ -231,7 +299,19 @@ public class ExamService {
     }
 
     public ExamSession session(UUID userId, UUID sessionId) {
-        return repository.findSession(sessionId, userId, clock.instant()).orElseThrow(this::notFound);
+        ExamSession session = repository.findSession(sessionId, userId, clock.instant())
+                .orElseThrow(this::notFound);
+        if ("ACTIVE".equals(session.state()) || session.reviewAllowed()) return session;
+        var hiddenItems = session.items().stream().map(item -> new ExamSessionItem(
+                item.position(), item.questionAlias(), item.questionTitle(), null,
+                item.protocolType(), item.points(), item.questionAccessId(), item.qCode(),
+                item.attemptId(), item.verdict()
+        )).toList();
+        return new ExamSession(
+                session.id(), session.templateId(), session.templateTitle(), session.state(),
+                session.reviewPolicy(), session.startedAt(), session.deadlineAt(), session.finishedAt(),
+                session.score(), session.totalPoints(), session.reviewAllowed(), hiddenItems
+        );
     }
 
     @Transactional

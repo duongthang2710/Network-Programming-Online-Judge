@@ -55,6 +55,17 @@ public class JdbcExamRepository implements ExamRepository {
                 Map.of("id", templateId), rs -> rs.next() ? Optional.of(template(rs)) : Optional.empty());
     }
 
+    @Override public List<String> findTemplateQuestionAliases(UUID templateId) {
+        return jdbcTemplate.queryForList("""
+                SELECT q.alias
+                FROM exam_template_question etq
+                JOIN question_version qv ON qv.id = etq.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                WHERE etq.template_id = :templateId
+                ORDER BY etq.position
+                """, Map.of("templateId", templateId), String.class);
+    }
+
     @Override public UUID createTemplate(String code, String title, int durationSeconds, String policy, Instant now) {
         UUID id = UUID.randomUUID();
         jdbcTemplate.update("""
@@ -63,6 +74,51 @@ public class JdbcExamRepository implements ExamRepository {
                 """, Map.of("id", id, "code", code, "title", title, "duration", durationSeconds,
                 "policy", policy, "now", utc(now)));
         return id;
+    }
+
+    @Override
+    public boolean updateTemplate(
+            UUID templateId,
+            String code,
+            String title,
+            int durationSeconds,
+            String policy,
+            Instant now
+    ) {
+        return jdbcTemplate.update("""
+                UPDATE exam_template
+                SET code = :code, title = :title, duration_seconds = :duration,
+                    review_policy = :policy, updated_at = :now
+                WHERE id = :id AND active = TRUE
+                """, Map.of(
+                "id", templateId,
+                "code", code,
+                "title", title,
+                "duration", durationSeconds,
+                "policy", policy,
+                "now", utc(now)
+        )) == 1;
+    }
+
+    @Override public void clearTemplateItems(UUID templateId) {
+        jdbcTemplate.update(
+                "DELETE FROM exam_template_question WHERE template_id = :id",
+                Map.of("id", templateId)
+        );
+        jdbcTemplate.update(
+                "DELETE FROM exam_template_random_slot WHERE template_id = :id",
+                Map.of("id", templateId)
+        );
+    }
+
+    @Override public boolean archiveTemplate(UUID templateId, Instant now) {
+        return jdbcTemplate.update("""
+                UPDATE exam_template
+                SET active = FALSE,
+                    code = LEFT(code, 23) || '_DEL_' || SUBSTRING(id::text, 1, 8),
+                    updated_at = :now
+                WHERE id = :id AND active = TRUE
+                """, Map.of("id", templateId, "now", utc(now))) == 1;
     }
 
     @Override public int addTemplateQuestions(UUID templateId, List<String> aliases, int pointsEach) {
@@ -299,7 +355,8 @@ public class JdbcExamRepository implements ExamRepository {
 
     private List<ExamSessionItem> items(UUID sessionId) {
         return jdbcTemplate.query("""
-                SELECT esi.position, q.alias, q.title, q.protocol_type, esi.points,
+                SELECT esi.position, q.alias, q.title, qv.statement_html,
+                       q.protocol_type, esi.points,
                        esi.question_access_id, qa.qcode,
                        COALESCE(latest_attempt.id, esi.attempt_id) AS attempt_id,
                        COALESCE(latest_attempt.verdict, legacy_attempt.verdict) AS verdict
@@ -323,7 +380,8 @@ public class JdbcExamRepository implements ExamRepository {
                 """, Map.of("id", sessionId), (rs, row) -> {
                     String verdict = rs.getString("verdict");
                     return new ExamSessionItem(rs.getInt("position"), rs.getString("alias"),
-                            rs.getString("title"), ProtocolType.valueOf(rs.getString("protocol_type")),
+                            rs.getString("title"), rs.getString("statement_html"),
+                            ProtocolType.valueOf(rs.getString("protocol_type")),
                             rs.getInt("points"), rs.getObject("question_access_id", UUID.class),
                             rs.getString("qcode"), rs.getObject("attempt_id", UUID.class),
                             verdict == null ? null : Verdict.valueOf(verdict));

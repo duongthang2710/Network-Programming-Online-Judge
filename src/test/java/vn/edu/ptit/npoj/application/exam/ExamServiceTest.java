@@ -24,9 +24,11 @@ import vn.edu.ptit.npoj.domain.attempt.Attempt;
 import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.exam.ExamRepository;
 import vn.edu.ptit.npoj.domain.exam.ExamSession;
+import vn.edu.ptit.npoj.domain.exam.ExamSessionItem;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplate;
 import vn.edu.ptit.npoj.domain.exam.ExamQuestionRandomFilter;
 import vn.edu.ptit.npoj.domain.exam.ExamTemplateRandomSlot;
+import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 class ExamServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-01T10:00:00Z");
@@ -169,5 +171,68 @@ class ExamServiceTest {
                                 .map(item -> item.questionAlias())
                                 .toList()
                 );
+    }
+
+    @Test
+    void returnsStatementsDuringExamButHidesThemWhenReviewIsNotAllowed() {
+        var repository = mock(ExamRepository.class);
+        UUID userId = UUID.randomUUID();
+        UUID sessionId = UUID.randomUUID();
+        UUID templateId = UUID.randomUUID();
+        var item = new ExamSessionItem(
+                1, "JNP-700", "TCP data", "<p>Nội dung đề</p>",
+                ProtocolType.TCP_DATA, 10, null, "Ab3dE7xY", null, null
+        );
+        var active = new ExamSession(
+                sessionId, templateId, "Contest", "ACTIVE", "NONE",
+                NOW, NOW.plusSeconds(3600), null, 0, 10, false, List.of(item)
+        );
+        var finished = new ExamSession(
+                sessionId, templateId, "Contest", "FINISHED", "NONE",
+                NOW, NOW.plusSeconds(3600), NOW.plusSeconds(100),
+                0, 10, false, List.of(item)
+        );
+        when(repository.findSession(sessionId, userId, NOW))
+                .thenReturn(Optional.of(active), Optional.of(finished));
+        var service = new ExamService(
+                repository, mock(AttemptService.class), Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+
+        assertThat(service.session(userId, sessionId).items().get(0).statementHtml())
+                .isEqualTo("<p>Nội dung đề</p>");
+        assertThat(service.session(userId, sessionId).items().get(0).statementHtml()).isNull();
+    }
+
+    @Test
+    void updatesAndArchivesContestWithoutDeletingExistingSessions() {
+        var repository = mock(ExamRepository.class);
+        UUID templateId = UUID.randomUUID();
+        var template = new ExamTemplate(
+                templateId, "NET-01", "Old title", 3600,
+                "AFTER_FINISH", 1, 10
+        );
+        var updated = new ExamTemplate(
+                templateId, "NET-02", "New title", 5400,
+                "NONE", 2, 40
+        );
+        when(repository.findActiveTemplate(templateId))
+                .thenReturn(Optional.of(template), Optional.of(updated));
+        when(repository.updateTemplate(
+                templateId, "NET-02", "New title", 5400, "NONE", NOW
+        )).thenReturn(true);
+        when(repository.addTemplateQuestions(templateId, List.of("JNP-700", "JNP-701"), 20))
+                .thenReturn(2);
+        when(repository.archiveTemplate(templateId, NOW)).thenReturn(true);
+        var service = new ExamService(
+                repository, mock(AttemptService.class), Clock.fixed(NOW, ZoneOffset.UTC)
+        );
+
+        assertThat(service.updateTemplate(
+                templateId, "net-02", "New title", 5400, "none",
+                "manual", List.of("jnp-700", "jnp-701"), List.of(), 20
+        )).isSameAs(updated);
+        verify(repository).clearTemplateItems(templateId);
+        service.deleteTemplate(templateId);
+        verify(repository).archiveTemplate(templateId, NOW);
     }
 }
