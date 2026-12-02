@@ -1,11 +1,15 @@
 (() => {
     "use strict";
 
-    const state = { user: null, csrf: null, catalog: null, system: null, examAccess: {}, filters: { page: 0, size: 20 } };
+    const state = { user: null, csrf: null, catalog: null, system: null, examAccess: {}, filters: { page: 0, size: 20, keyword: "", protocolFamily: "", protocolType: "", level: "" } };
+    const catalogProtocols = ["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"];
+    const catalogFamilies = [...new Set(catalogProtocols.map(protocol => protocol.split("_", 1)[0]))];
     const main = document.querySelector("#app-main");
     const sessionActions = document.querySelector("#session-actions");
     const toastRegion = document.querySelector("#toast-region");
     let pollTimer = null;
+    let catalogSearchTimer = null;
+    let catalogRequestId = 0;
 
     const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
@@ -112,25 +116,85 @@
         finally { button.disabled = false; }
     }
 
+    const prettyLevel = value => ({ EASY: "Dễ", MEDIUM: "Trung bình", HARD: "Khó" })[value] || value;
+    const protocolTopic = protocol => {
+        const [family, ...parts] = String(protocol || "").split("_");
+        const names = { BYTE: "Byte", RAW: "Raw", DATA: "Data", CHARACTER: "Character", OBJECT: "Object", STRING: "String", GZIP: "GZIP", NIO: "NIO", METHOD: "Method", HEADER: "Header", PATH: "Path" };
+        return `${family} ${parts.map(part => names[part] || part).join(" ")}`.trim();
+    };
+
     async function catalogView() {
         setActiveNav("catalog");
         if (!state.user) { location.hash = "#/login"; return; }
+        const selectedFamily = state.filters.protocolFamily || "";
+        const availableProtocols = selectedFamily
+            ? catalogProtocols.filter(protocol => protocol === selectedFamily || protocol.startsWith(`${selectedFamily}_`))
+            : [];
+        if (!selectedFamily) { state.filters.protocolType = ""; state.filters.level = ""; }
+        if (!state.filters.protocolType) state.filters.level = "";
+        const familyOptions = catalogFamilies.map(family => `<option value="${family}" ${selectedFamily === family ? "selected" : ""}>${family}</option>`).join("");
+        const protocolOptions = availableProtocols.map(protocol => `<option value="${protocol}" ${state.filters.protocolType === protocol ? "selected" : ""}>${escapeHtml(protocolTopic(protocol))}</option>`).join("");
+        const levelOptions = ["EASY", "MEDIUM", "HARD"].map(level => `<option value="${level}" ${state.filters.level === level ? "selected" : ""}>${prettyLevel(level)}</option>`).join("");
+        main.innerHTML = `<section class="catalog-page"><div class="page-heading catalog-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Ngân hàng bài tập</h1></div><p class="lede">Tìm bài theo nội dung hoặc thu hẹp lần lượt theo chủ đề, dạng dữ liệu và độ khó.</p></div><form class="catalog-toolbar" id="catalog-filter"><label class="catalog-search"><span>Tìm kiếm</span><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword)}" placeholder="Tìm theo mã, tiêu đề hoặc nội dung…" autocomplete="off"></label><label><span>Chủ đề lớn</span><select name="protocolFamily"><option value="">Tất cả chủ đề lớn</option>${familyOptions}</select></label><label><span>Chủ đề con</span><select name="protocolType" ${selectedFamily ? "" : "disabled"}><option value="">${selectedFamily ? "Tất cả chủ đề con" : "Chọn chủ đề lớn trước"}</option>${protocolOptions}</select></label><label><span>Độ khó</span><select name="level" ${state.filters.protocolType ? "" : "disabled"}><option value="">${state.filters.protocolType ? "Tất cả mức độ khó" : "Chọn chủ đề con trước"}</option>${levelOptions}</select></label><div class="catalog-actions"><button class="button button-primary" type="submit">Tìm bài</button><button class="button button-quiet" id="clear-catalog-filter" type="button">Xóa lọc</button></div></form><p id="catalog-status" class="catalog-status" aria-live="polite">Đang tải dữ liệu…</p><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
+        const form = document.querySelector("#catalog-filter");
+        form.addEventListener("submit", event => { event.preventDefault(); applyCatalogFilters(form); });
+        form.elements.keyword.addEventListener("input", () => {
+            clearTimeout(catalogSearchTimer);
+            state.filters.keyword = form.elements.keyword.value;
+            state.filters.page = 0;
+            catalogSearchTimer = setTimeout(loadCatalogResults, 280);
+        });
+        form.elements.protocolFamily.addEventListener("change", () => {
+            state.filters = { ...state.filters, protocolFamily: form.elements.protocolFamily.value, protocolType: "", level: "", page: 0 };
+            catalogView();
+        });
+        form.elements.protocolType.addEventListener("change", () => {
+            state.filters = { ...state.filters, protocolType: form.elements.protocolType.value, level: "", page: 0 };
+            catalogView();
+        });
+        form.elements.level.addEventListener("change", () => applyCatalogFilters(form));
+        document.querySelector("#clear-catalog-filter").onclick = () => {
+            state.filters = { page: 0, size: state.filters.size, keyword: "", protocolFamily: "", protocolType: "", level: "" };
+            catalogView();
+        };
+        await loadCatalogResults();
+    }
+
+    function applyCatalogFilters(form) {
+        state.filters = { ...state.filters, ...Object.fromEntries(new FormData(form)), page: 0 };
+        loadCatalogResults();
+    }
+
+    async function loadCatalogResults() {
+        const requestId = ++catalogRequestId;
         const query = new URLSearchParams();
         Object.entries(state.filters).forEach(([key, value]) => { if (value !== "" && value != null) query.set(key, value); });
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Chọn đường truyền để luyện.</h1></div><p class="lede">Mỗi bài luyện có một qCode ổn định cho tài khoản của bạn; đăng xuất hoặc mở lại bài vẫn giữ nguyên.</p></div><form class="catalog-toolbar" id="catalog-filter"><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword || "")}" placeholder="Tìm mã hoặc tên bài…" aria-label="Từ khóa"><select name="protocolType" aria-label="Giao thức"><option value="">Mọi giao thức</option>${["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"].map(p => `<option ${state.filters.protocolType === p ? "selected" : ""}>${p}</option>`).join("")}</select><select name="level" aria-label="Độ khó"><option value="">Mọi độ khó</option>${["EASY","MEDIUM","HARD"].map(v => `<option ${state.filters.level === v ? "selected" : ""}>${v}</option>`).join("")}</select><button class="button button-primary">Lọc bài</button></form><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
-        document.querySelector("#catalog-filter").addEventListener("submit", event => {
-            event.preventDefault(); state.filters = { ...state.filters, ...Object.fromEntries(new FormData(event.currentTarget)), page: 0 }; catalogView();
-        });
-        try { state.catalog = await api(`/api/v1/questions?${query}`); renderCatalogResults(); }
-        catch (error) { document.querySelector("#catalog-results").innerHTML = `<div class="empty-state"><h3>Chưa tải được danh sách</h3><p>${escapeHtml(error.message)}</p><button class="button button-secondary" id="retry-catalog">Thử lại</button></div>`; document.querySelector("#retry-catalog").onclick = catalogView; }
+        const target = document.querySelector("#catalog-results");
+        const status = document.querySelector("#catalog-status");
+        if (!target || !status) return;
+        target.innerHTML = `<div class="catalog-loading"><span class="packet-loader"></span></div>`;
+        status.textContent = "Đang tải dữ liệu…";
+        try {
+            const result = await api(`/api/v1/questions?${query}`);
+            if (requestId !== catalogRequestId) return;
+            state.catalog = result;
+            renderCatalogResults();
+        } catch (error) {
+            if (requestId !== catalogRequestId) return;
+            status.textContent = "Không tải được dữ liệu";
+            target.innerHTML = `<div class="empty-state"><h3>Chưa tải được danh sách</h3><p>${escapeHtml(error.message)}</p><button class="button button-secondary" id="retry-catalog">Thử lại</button></div>`;
+            document.querySelector("#retry-catalog").onclick = loadCatalogResults;
+        }
     }
 
     function renderCatalogResults() {
         const result = state.catalog;
         const target = document.querySelector("#catalog-results");
+        const status = document.querySelector("#catalog-status");
+        status.textContent = `Hiển thị ${result.content.length} / ${result.totalElements} bài phù hợp`;
         if (!result.content.length) { target.innerHTML = `<div class="empty-state"><h3>Không có bài phù hợp</h3><p>Đổi từ khóa hoặc bỏ bớt bộ lọc để mở rộng kết quả.</p></div>`; return; }
-        target.innerHTML = result.content.map(q => `<a class="question-row" href="#/questions/${encodeURIComponent(q.alias)}"><span class="question-alias">${escapeHtml(q.alias)}</span><span class="question-title">${escapeHtml(q.title)}</span><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="row-arrow" aria-hidden="true">→</span></a>`).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} bài</span><div><button class="button button-secondary" data-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
-        target.querySelectorAll("[data-page]").forEach(button => button.onclick = () => { state.filters.page = Number(button.dataset.page); catalogView(); window.scrollTo({ top: 0 }); });
+        target.innerHTML = result.content.map(q => `<a class="question-row" data-accepted="${q.accepted}" href="#/questions/${encodeURIComponent(q.alias)}" aria-label="${escapeHtml(q.title)}, ${escapeHtml(q.protocolType)}${q.accepted ? ", đã hoàn thành" : ""}"><code class="question-qcode">${escapeHtml(q.qCode)}</code><span class="protocol-tag" data-family="${escapeHtml(q.protocolType.split("_", 1)[0])}">${escapeHtml(q.protocolType)}</span><span class="question-title">${escapeHtml(q.title)}</span><span class="question-level">${escapeHtml(prettyLevel(q.level))}</span>${q.accepted ? `<span class="question-check" title="Đã hoàn thành" aria-hidden="true">✓</span>` : `<span class="question-open" aria-hidden="true">›</span>`}</a>`).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} bài</span><div><button class="button button-secondary" data-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
+        target.querySelectorAll("[data-page]").forEach(button => button.onclick = () => { state.filters.page = Number(button.dataset.page); loadCatalogResults(); window.scrollTo({ top: document.querySelector(".catalog-toolbar").offsetTop - 90, behavior: "smooth" }); });
     }
 
     function sanitizedStatement(html) {
