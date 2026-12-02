@@ -16,17 +16,26 @@ class QuestionCatalogServiceTest {
         var repository = mock(QuestionCatalogRepository.class);
         var service = new QuestionCatalogService(repository);
 
-        service.search("  Stream ", "tcp_data", "easy", 1, 25);
+        service.search("  Stream ", " tcp ", "tcp_data", "easy", 1, 25);
 
-        verify(repository).search("stream", ProtocolType.TCP_DATA, "EASY", 1, 25);
+        verify(repository).search("stream", "TCP", ProtocolType.TCP_DATA, "EASY", 1, 25);
     }
 
     @Test
     void rejectsUnknownProtocol() {
         var service = new QuestionCatalogService(mock(QuestionCatalogRepository.class));
 
-        assertThatThrownBy(() -> service.search(null, "not-a-protocol", null, 0, 20))
+        assertThatThrownBy(() -> service.search(null, null, "not-a-protocol", null, 0, 20))
                 .isInstanceOf(ApiException.class)
                 .hasMessage("Unknown protocol type");
+    }
+
+    @Test
+    void rejectsProtocolOutsideSelectedFamily() {
+        var service = new QuestionCatalogService(mock(QuestionCatalogRepository.class));
+
+        assertThatThrownBy(() -> service.search(null, "UDP", "TCP_DATA", null, 0, 20))
+                .isInstanceOf(ApiException.class)
+                .hasMessage("Protocol type does not belong to protocol family");
     }
 }

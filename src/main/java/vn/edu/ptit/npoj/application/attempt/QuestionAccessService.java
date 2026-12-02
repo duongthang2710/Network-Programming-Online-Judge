@@ -2,6 +2,7 @@ package vn.edu.ptit.npoj.application.attempt;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -12,6 +13,7 @@ import vn.edu.ptit.npoj.application.question.QuestionCatalogService;
 import vn.edu.ptit.npoj.domain.attempt.QuestionAccess;
 import vn.edu.ptit.npoj.domain.attempt.QuestionAccessRepository;
 import vn.edu.ptit.npoj.domain.exam.ExamAccessTarget;
+import vn.edu.ptit.npoj.domain.question.QuestionSummary;
 import vn.edu.ptit.npoj.web.error.ApiException;
 
 @Service
@@ -43,6 +45,19 @@ public class QuestionAccessService {
     public QuestionAccess practice(UUID userId, String alias) {
         var question = questionCatalogService.getByAlias(alias);
         return getOrCreate(userId, question.versionId(), "PRACTICE", PRACTICE_SCOPE, null);
+    }
+
+    @Transactional
+    public List<QuestionAccess> practices(UUID userId, List<QuestionSummary> questions) {
+        return questions.stream()
+                .map(question -> getOrCreate(
+                        userId,
+                        question.versionId(),
+                        "PRACTICE",
+                        PRACTICE_SCOPE,
+                        null
+                ))
+                .toList();
     }
 
     @Transactional

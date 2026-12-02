@@ -1,6 +1,8 @@
 package vn.edu.ptit.npoj.application.attempt;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.dao.DuplicateKeyException;
@@ -109,5 +111,15 @@ public class AttemptService {
     ) {
         questionCatalogService.getByAlias(questionAlias);
         return repository.findPracticeCommunications(userId, questionAlias, limit);
+    }
+
+    public Set<String> acceptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
+    ) {
+        if (questionAliases.isEmpty()) {
+            return Set.of();
+        }
+        return repository.findAcceptedPracticeQuestionAliases(userId, questionAliases);
     }
 }

@@ -3,18 +3,20 @@ package vn.edu.ptit.npoj.web.question;
 import java.util.List;
 
 import vn.edu.ptit.npoj.domain.question.QuestionPage;
-import vn.edu.ptit.npoj.domain.question.QuestionSummary;
 
 public record QuestionPageResponse(
-        List<QuestionSummary> content,
+        List<QuestionListItemResponse> content,
         int page,
         int size,
         long totalElements,
         int totalPages
 ) {
-    static QuestionPageResponse from(QuestionPage result) {
+    static QuestionPageResponse from(
+            QuestionPage result,
+            List<QuestionListItemResponse> content
+    ) {
         return new QuestionPageResponse(
-                result.content(),
+                content,
                 result.page(),
                 result.size(),
                 result.totalElements(),

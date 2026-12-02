@@ -10,6 +10,8 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.UUID;
+import java.util.List;
+import java.util.Set;
 
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.question.QuestionCatalogService;
@@ -100,5 +102,24 @@ class AttemptServiceTest {
         assertThat(service.practiceCommunications(userId, "JNP-600", 20))
                 .containsExactly(communication);
         verify(repository).findPracticeCommunications(userId, "JNP-600", 20);
+    }
+
+    @Test
+    void delegatesAcceptedPracticeAliasesWithinCurrentUserScope() {
+        var repository = mock(AttemptRepository.class);
+        var userId = UUID.randomUUID();
+        var aliases = List.of("JNP-600", "JNP-601");
+        when(repository.findAcceptedPracticeQuestionAliases(userId, aliases))
+                .thenReturn(Set.of("JNP-600"));
+        var service = new AttemptService(
+                mock(QuestionCatalogService.class), repository,
+                mock(AttemptCreationService.class), mock(RuntimeQCodeGenerator.class),
+                new RuntimeQCodeHasher(),
+                new AttemptProperties(Duration.ofMinutes(10), Duration.ofSeconds(30)),
+                Clock.systemUTC());
+
+        assertThat(service.acceptedPracticeQuestionAliases(userId, aliases))
+                .containsExactly("JNP-600");
+        verify(repository).findAcceptedPracticeQuestionAliases(userId, aliases);
     }
 }

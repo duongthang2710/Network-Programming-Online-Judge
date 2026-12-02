@@ -8,6 +8,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.UUID;
 
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -168,6 +170,32 @@ public class JdbcAttemptRepository implements AttemptRepository {
                         resultSet.getObject("finished_at", OffsetDateTime.class).toInstant()
                 )
         );
+    }
+
+    @Override
+    public Set<String> findAcceptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
+    ) {
+        return new HashSet<>(jdbcTemplate.query(
+                """
+                SELECT DISTINCT q.alias
+                FROM attempt a
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                JOIN question_access qa
+                  ON qa.user_id = a.user_id
+                 AND qa.question_version_id = a.question_version_id
+                 AND qa.qcode_hash = a.runtime_qcode_hash
+                 AND qa.scope_type = 'PRACTICE'
+                WHERE a.user_id = :userId
+                  AND q.alias IN (:questionAliases)
+                  AND a.state = 'CLOSED'
+                  AND a.verdict = 'ACCEPTED'
+                """,
+                Map.of("userId", userId, "questionAliases", questionAliases),
+                (resultSet, rowNumber) -> resultSet.getString("alias")
+        ));
     }
 
     @Override

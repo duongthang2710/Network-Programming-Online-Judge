@@ -33,6 +33,7 @@ public class JdbcQuestionCatalogRepository implements QuestionCatalogRepository 
     @Override
     public QuestionPage search(
             String keyword,
+            String protocolFamily,
             ProtocolType protocolType,
             String level,
             int page,
@@ -41,8 +42,17 @@ public class JdbcQuestionCatalogRepository implements QuestionCatalogRepository 
         StringBuilder filters = new StringBuilder(PUBLIC_CURRENT);
         Map<String, Object> parameters = new HashMap<>();
         if (keyword != null) {
-            filters.append(" AND (LOWER(q.title) LIKE :keyword OR LOWER(q.alias) LIKE :keyword)");
+            filters.append("""
+                     AND (LOWER(q.title) LIKE :keyword
+                          OR LOWER(q.alias) LIKE :keyword
+                          OR CAST(q.source_code AS TEXT) LIKE :keyword
+                          OR LOWER(qv.statement_html) LIKE :keyword)
+                    """);
             parameters.put("keyword", "%" + keyword + "%");
+        }
+        if (protocolFamily != null) {
+            filters.append(" AND split_part(q.protocol_type, '_', 1) = :protocolFamily");
+            parameters.put("protocolFamily", protocolFamily);
         }
         if (protocolType != null) {
             filters.append(" AND q.protocol_type = :protocolType");
@@ -62,7 +72,7 @@ public class JdbcQuestionCatalogRepository implements QuestionCatalogRepository 
         parameters.put("offset", page * size);
         var content = jdbcTemplate.query(
                 """
-                SELECT q.id, q.source_code, q.alias, q.title, q.protocol_type, q.level,
+                SELECT q.id, qv.id AS version_id, q.source_code, q.alias, q.title, q.protocol_type, q.level,
                        qv.support_status
                 """ + filters + " ORDER BY q.source_code ASC LIMIT :limit OFFSET :offset",
                 parameters,
@@ -86,6 +96,7 @@ public class JdbcQuestionCatalogRepository implements QuestionCatalogRepository 
     private QuestionSummary mapSummary(ResultSet resultSet) throws SQLException {
         return new QuestionSummary(
                 resultSet.getObject("id", java.util.UUID.class),
+                resultSet.getObject("version_id", java.util.UUID.class),
                 resultSet.getInt("source_code"),
                 resultSet.getString("alias"),
                 resultSet.getString("title"),

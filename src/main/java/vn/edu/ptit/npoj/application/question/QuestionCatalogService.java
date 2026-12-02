@@ -1,7 +1,9 @@
 package vn.edu.ptit.npoj.application.question;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -15,6 +17,9 @@ import vn.edu.ptit.npoj.web.error.ApiException;
 public class QuestionCatalogService {
 
     private static final Set<String> LEVELS = Set.of("EASY", "MEDIUM", "HARD");
+    private static final Set<String> PROTOCOL_FAMILIES = Arrays.stream(ProtocolType.values())
+            .map(type -> type.name().split("_", 2)[0])
+            .collect(Collectors.toUnmodifiableSet());
 
     private final QuestionCatalogRepository repository;
 
@@ -24,15 +29,22 @@ public class QuestionCatalogService {
 
     public QuestionPage search(
             String rawKeyword,
+            String rawProtocolFamily,
             String rawProtocolType,
             String rawLevel,
             int page,
             int size
     ) {
         String keyword = normalizeKeyword(rawKeyword);
+        String protocolFamily = parseProtocolFamily(rawProtocolFamily);
         ProtocolType protocolType = parseProtocolType(rawProtocolType);
         String level = parseLevel(rawLevel);
-        return repository.search(keyword, protocolType, level, page, size);
+        if (protocolType != null && protocolFamily != null
+                && !protocolType.name().equals(protocolFamily)
+                && !protocolType.name().startsWith(protocolFamily + "_")) {
+            throw invalidFilter("Protocol type does not belong to protocol family");
+        }
+        return repository.search(keyword, protocolFamily, protocolType, level, page, size);
     }
 
     public QuestionDetail getByAlias(String rawAlias) {
@@ -64,6 +76,17 @@ public class QuestionCatalogService {
         } catch (IllegalArgumentException exception) {
             throw invalidFilter("Unknown protocol type");
         }
+    }
+
+    private String parseProtocolFamily(String rawProtocolFamily) {
+        if (rawProtocolFamily == null || rawProtocolFamily.isBlank()) {
+            return null;
+        }
+        String family = rawProtocolFamily.trim().toUpperCase(Locale.ROOT);
+        if (!PROTOCOL_FAMILIES.contains(family)) {
+            throw invalidFilter("Unknown protocol family");
+        }
+        return family;
     }
 
     private String parseLevel(String rawLevel) {

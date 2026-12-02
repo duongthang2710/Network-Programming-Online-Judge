@@ -3,6 +3,7 @@ package vn.edu.ptit.npoj.domain.attempt;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 public interface AttemptRepository {
@@ -19,6 +20,11 @@ public interface AttemptRepository {
             UUID userId,
             String questionAlias,
             int limit
+    );
+
+    Set<String> findAcceptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
     );
 
     Optional<Attempt> claimByStudentCodeAndQCodeHash(

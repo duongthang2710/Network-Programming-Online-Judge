@@ -6,6 +6,7 @@ public interface QuestionCatalogRepository {
 
     QuestionPage search(
             String keyword,
+            String protocolFamily,
             ProtocolType protocolType,
             String level,
             int page,

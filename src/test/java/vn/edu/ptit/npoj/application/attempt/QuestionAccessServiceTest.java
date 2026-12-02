@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import vn.edu.ptit.npoj.domain.exam.ExamAccessTarget;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.question.QuestionDetail;
 import vn.edu.ptit.npoj.domain.question.QuestionSupportStatus;
+import vn.edu.ptit.npoj.domain.question.QuestionSummary;
 
 class QuestionAccessServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-02T06:00:00Z");
@@ -80,5 +82,31 @@ class QuestionAccessServiceTest {
         assertThat(second.qCode()).isEqualTo("ExamB456");
         assertThat(first.scopeKey()).isNotEqualTo(second.scopeKey());
         assertThat(first.validUntil()).isEqualTo(deadline);
+    }
+
+    @Test
+    void allocatesStablePracticeCodesForAQuestionPage() {
+        var catalog = mock(QuestionCatalogService.class);
+        var repository = mock(QuestionAccessRepository.class);
+        var generator = mock(RuntimeQCodeGenerator.class);
+        UUID userId = UUID.randomUUID();
+        UUID firstVersion = UUID.randomUUID();
+        UUID secondVersion = UUID.randomUUID();
+        when(repository.find(userId, firstVersion, "PRACTICE")).thenReturn(Optional.empty());
+        when(repository.find(userId, secondVersion, "PRACTICE")).thenReturn(Optional.empty());
+        when(generator.generate()).thenReturn("ListA123", "ListB456");
+        when(repository.create(any(QuestionAccess.class))).thenAnswer(call -> call.getArgument(0));
+        var service = new QuestionAccessService(catalog, repository, generator,
+                new RuntimeQCodeHasher(), Clock.fixed(NOW, ZoneOffset.UTC));
+        var questions = List.of(
+                new QuestionSummary(UUID.randomUUID(), firstVersion, 1, "JNP-1", "First",
+                        ProtocolType.TCP_DATA, "EASY", QuestionSupportStatus.SUPPORTED),
+                new QuestionSummary(UUID.randomUUID(), secondVersion, 2, "JNP-2", "Second",
+                        ProtocolType.UDP_DATA, "MEDIUM", QuestionSupportStatus.SUPPORTED)
+        );
+
+        assertThat(service.practices(userId, questions))
+                .extracting(QuestionAccess::qCode)
+                .containsExactly("ListA123", "ListB456");
     }
 }

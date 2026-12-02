@@ -4,6 +4,7 @@ import java.util.UUID;
 
 public record QuestionSummary(
         UUID id,
+        UUID versionId,
         int code,
         String alias,
         String title,

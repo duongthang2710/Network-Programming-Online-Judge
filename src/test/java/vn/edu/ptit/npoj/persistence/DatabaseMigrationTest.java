@@ -100,8 +100,10 @@ class DatabaseMigrationTest {
         var questionVersionId = questionImports.insertVersion(questionId, 1, source, now);
         questionImports.setCurrentVersion(questionId, questionVersionId, now);
 
-        var page = catalog.search("integration", ProtocolType.TCP_DATA, "EASY", 0, 20);
+        var page = catalog.search("integration", "TCP", ProtocolType.TCP_DATA, "EASY", 0, 20);
         assertThat(page.totalElements()).isEqualTo(1);
+        assertThat(catalog.search("test-only", null, null, null, 0, 20).totalElements())
+                .isEqualTo(1);
         assertThat(catalog.findPublicByAlias(source.alias())).isPresent();
 
         var userId = UUID.randomUUID();
@@ -185,6 +187,9 @@ class DatabaseMigrationTest {
             assertThat(communication.submitted()).isEqualTo("6");
             assertThat(communication.verdict()).isEqualTo(Verdict.ACCEPTED);
         });
+        assertThat(attempts.findAcceptedPracticeQuestionAliases(
+                userId, java.util.List.of(source.alias(), "NOT-ACCEPTED")
+        )).containsExactly(source.alias());
 
         var overdueAttempt = attempt(
                 userId,
