@@ -26,6 +26,11 @@
             const error = new Error(payload.message || payload.detail || `Yêu cầu thất bại (${response.status})`);
             error.status = response.status;
             error.code = payload.code;
+            if (payload.code === "ACCOUNT_NOT_APPROVED") {
+                state.user = null; state.csrf = null; state.examAccess = {};
+                renderSession();
+                location.hash = "#/login";
+            }
             throw error;
         }
         return payload;
@@ -82,7 +87,7 @@
     function authView(mode) {
         setActiveNav("");
         const register = mode === "register";
-        main.innerHTML = `<section class="auth-layout"><div><p class="eyebrow">${register ? "Khởi tạo định danh" : "Mở phiên thực hành"}</p><h1>${register ? "Tạo tài khoản sinh viên." : "Tiếp tục đường truyền."}</h1><p class="lede">${register ? "Mã sinh viên là định danh dùng trong mọi handshake với máy chấm." : "Đăng nhập để xem lại qCode ổn định của từng bài và theo dõi verdict."}</p><p class="auth-note">Mật khẩu chỉ dùng cho website. Client bài làm chỉ gửi mã sinh viên và qCode của bài.</p></div><form class="form-panel" id="auth-form"><h2>${register ? "Đăng ký" : "Đăng nhập"}</h2>${register ? `<div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="displayName" autocomplete="name" minlength="2" maxlength="100" required></div>` : ""}<div class="field"><label for="studentCode">Mã sinh viên</label><input id="studentCode" name="studentCode" autocomplete="username" pattern="[A-Za-z0-9]{6,30}" required><small>6–30 ký tự chữ hoặc số.</small></div><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="8" maxlength="100" required></div><p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="button button-primary" type="submit">${register ? "Tạo tài khoản" : "Đăng nhập"}</button><a href="#/${register ? "login" : "register"}">${register ? "Đã có tài khoản" : "Đăng ký mới"}</a></div></form></section>`;
+        main.innerHTML = `<section class="auth-layout"><div><p class="eyebrow">${register ? "Khởi tạo định danh" : "Mở phiên thực hành"}</p><h1>${register ? "Tạo tài khoản sinh viên." : "Tiếp tục đường truyền."}</h1><p class="lede">${register ? "Sau khi đăng ký, quản trị viên phải duyệt tài khoản trước khi bạn có thể xem ngân hàng đề." : "Chỉ tài khoản đã được quản trị viên duyệt mới có thể xem và làm bài."}</p><p class="auth-note">Mật khẩu chỉ dùng cho website. Client bài làm chỉ gửi mã sinh viên và qCode của bài.</p></div><form class="form-panel" id="auth-form"><h2>${register ? "Đăng ký" : "Đăng nhập"}</h2>${register ? `<div class="field"><label for="displayName">Tên hiển thị</label><input id="displayName" name="displayName" autocomplete="name" minlength="2" maxlength="100" required></div>` : ""}<div class="field"><label for="studentCode">Mã sinh viên</label><input id="studentCode" name="studentCode" autocomplete="username" pattern="[A-Za-z0-9]{6,30}" required><small>6–30 ký tự chữ hoặc số.</small></div><div class="field"><label for="password">Mật khẩu</label><input id="password" name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="8" maxlength="100" required></div><p class="form-error" id="form-error" role="alert"></p><div class="form-actions"><button class="button button-primary" type="submit">${register ? "Tạo tài khoản" : "Đăng nhập"}</button><a href="#/${register ? "login" : "register"}">${register ? "Đã có tài khoản" : "Đăng ký mới"}</a></div></form></section>`;
         document.querySelector("#auth-form").addEventListener("submit", event => submitAuth(event, register));
     }
 
@@ -94,9 +99,14 @@
         const data = Object.fromEntries(new FormData(form));
         button.disabled = true; errorNode.textContent = "";
         try {
-            if (register) await api("/api/v1/auth/register", { method: "POST", body: JSON.stringify(data) });
+            if (register) {
+                await api("/api/v1/auth/register", { method: "POST", body: JSON.stringify(data) });
+                toast("Đã đăng ký. Hãy chờ quản trị viên duyệt tài khoản.");
+                location.hash = "#/login";
+                return;
+            }
             state.user = await api("/api/v1/auth/login", { method: "POST", body: JSON.stringify({ studentCode: data.studentCode, password: data.password }) });
-            await loadCsrf(); renderSession(); toast(register ? "Tài khoản đã sẵn sàng" : "Đã đăng nhập");
+            await loadCsrf(); renderSession(); toast("Đã đăng nhập");
             location.hash = "#/catalog";
         } catch (error) { errorNode.textContent = error.message; }
         finally { button.disabled = false; }
@@ -104,6 +114,7 @@
 
     async function catalogView() {
         setActiveNav("catalog");
+        if (!state.user) { location.hash = "#/login"; return; }
         const query = new URLSearchParams();
         Object.entries(state.filters).forEach(([key, value]) => { if (value !== "" && value != null) query.set(key, value); });
         main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">239 bài · nhiều giao thức</p><h1>Chọn đường truyền để luyện.</h1></div><p class="lede">Mỗi bài luyện có một qCode ổn định cho tài khoản của bạn; đăng xuất hoặc mở lại bài vẫn giữ nguyên.</p></div><form class="catalog-toolbar" id="catalog-filter"><input class="search-input" name="keyword" value="${escapeHtml(state.filters.keyword || "")}" placeholder="Tìm mã hoặc tên bài…" aria-label="Từ khóa"><select name="protocolType" aria-label="Giao thức"><option value="">Mọi giao thức</option>${["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"].map(p => `<option ${state.filters.protocolType === p ? "selected" : ""}>${p}</option>`).join("")}</select><select name="level" aria-label="Độ khó"><option value="">Mọi độ khó</option>${["EASY","MEDIUM","HARD"].map(v => `<option ${state.filters.level === v ? "selected" : ""}>${v}</option>`).join("")}</select><button class="button button-primary">Lọc bài</button></form><div id="catalog-results" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></section>`;
@@ -138,15 +149,14 @@
 
     async function questionView(alias) {
         setActiveNav("catalog");
+        if (!state.user) { location.hash = "#/login"; return; }
         main.innerHTML = `<section class="boot-state"><span class="packet-loader"></span><p>Đang đọc đề…</p></section>`;
         try {
             const q = await api(`/api/v1/questions/${encodeURIComponent(alias)}`);
-            const access = state.user
-                ? await api(`/api/v1/questions/${encodeURIComponent(alias)}/access`, { method: "POST" })
-                : null;
+            const access = await api(`/api/v1/questions/${encodeURIComponent(alias)}/access`, { method: "POST" });
             const accessPanel = access
                 ? `<h3>Thông tin làm bài</h3><p>qCode luyện tập này được giữ nguyên khi bạn thoát hoặc mở lại bài.</p><dl><dt>qCode</dt><dd><code class="attempt-code">${escapeHtml(access.qCode)}</code></dd><dt>Exam Server</dt><dd><strong>${escapeHtml(access.examServer)}</strong></dd><dt>Endpoint</dt><dd><code>${escapeHtml(access.endpoint)}</code></dd></dl><button class="button button-secondary" id="copy-code">Sao chép qCode</button><button class="button button-quiet" id="copy-endpoint">Sao chép endpoint</button>${access.externalServer ? `<p class="auth-note">WSDL được truy cập trực tiếp từ Exam Server PTIT. Server PTIT chỉ chấp nhận mã sinh viên/qCode do PTIT cấp; qCode local dùng với máy chấm của hệ thống này.</p>` : ""}`
-                : `<h3>Thông tin làm bài</h3><p>Đăng nhập để hệ thống tự cấp và hiển thị qCode ổn định của bài.</p><a class="button button-primary" href="#/login">Đăng nhập để làm bài</a>`;
+                : "";
             main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section>${accessPanel}</section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div>`;
             if (access) {
                 document.querySelector("#copy-code").onclick = () => copyText(access.qCode, "Đã sao chép qCode");
@@ -220,11 +230,53 @@
     async function adminView(alias = "") {
         setActiveNav("admin");
         if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Khu vực này chỉ dành cho quản trị viên."); return; }
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Version control · admin</p><h1>Preview rồi mới publish.</h1></div><p class="lede">Mỗi chỉnh sửa tạo một draft bất biến. Người học chỉ thấy version được chọn làm current.</p></div><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo template thi thử</summary><form id="exam-template-form" class="form-panel"><div class="field"><label>Mã template</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên bộ đề</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Alias, mỗi dòng một mã</label><textarea name="aliases" rows="5" required></textarea></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div><button class="button button-primary">Tạo template</button></form></details><div id="admin-workspace"></div></section>`;
+        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div><details class="admin-exam-builder" open><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo template thi thử</summary><form id="exam-template-form" class="form-panel"><div class="field"><label>Mã template</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên bộ đề</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Alias, mỗi dòng một mã</label><textarea name="aliases" rows="5" required></textarea></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div><button class="button button-primary">Tạo template</button></form></details><div id="admin-workspace"></div></section>`;
         document.querySelector("#admin-alias-form").onsubmit = event => { event.preventDefault(); adminView(new FormData(event.currentTarget).get("alias").trim().toUpperCase()); };
         document.querySelector("#exam-template-form").onsubmit = createExamTemplate;
+        document.querySelector("#admin-user-status").onchange = loadAdminUsers;
+        await loadAdminUsers();
         if (!alias) return;
         await loadAdminVersions(alias);
+    }
+
+    async function loadAdminUsers() {
+        const target = document.querySelector("#admin-user-list");
+        if (!target) return;
+        target.innerHTML = `<div class="boot-state"><span class="packet-loader"></span></div>`;
+        const status = document.querySelector("#admin-user-status")?.value || "";
+        try {
+            const users = await api(`/api/v1/admin/users${status ? `?status=${encodeURIComponent(status)}` : ""}`);
+            if (!users.length) {
+                target.innerHTML = `<div class="empty-state"><h3>Không có tài khoản</h3><p>Không có tài khoản nào ở trạng thái đã chọn.</p></div>`;
+                return;
+            }
+            target.innerHTML = users.map(user => {
+                const approve = user.status !== "ACTIVE";
+                const action = approve ? "approve" : "disable";
+                const label = approve ? "Duyệt tài khoản" : "Vô hiệu hóa";
+                return `<article class="admin-user-row"><div><b>${escapeHtml(user.displayName)}</b><code>${escapeHtml(user.studentCode)}</code><small>Đăng ký ${escapeHtml(new Date(user.createdAt).toLocaleString("vi-VN"))}</small></div><span class="state-tag">${escapeHtml(user.status)}</span><button class="button ${approve ? "button-primary" : "button-danger"}" data-review-user="${escapeHtml(user.id)}" data-review-action="${action}" data-review-code="${escapeHtml(user.studentCode)}">${label}</button></article>`;
+            }).join("");
+            target.querySelectorAll("[data-review-user]").forEach(button => {
+                button.onclick = () => reviewAdminUser(button);
+            });
+        } catch (error) {
+            target.innerHTML = `<div class="empty-state"><h3>Không tải được tài khoản</h3><p>${escapeHtml(error.message)}</p></div>`;
+        }
+    }
+
+    async function reviewAdminUser(button) {
+        const approve = button.dataset.reviewAction === "approve";
+        const verb = approve ? "duyệt" : "vô hiệu hóa";
+        if (!window.confirm(`Bạn chắc chắn muốn ${verb} tài khoản ${button.dataset.reviewCode}?`)) return;
+        button.disabled = true;
+        try {
+            await api(`/api/v1/admin/users/${encodeURIComponent(button.dataset.reviewUser)}/${button.dataset.reviewAction}`, { method: "POST" });
+            toast(`Đã ${verb} tài khoản ${button.dataset.reviewCode}`);
+            await loadAdminUsers();
+        } catch (error) {
+            toast(error.message, "error");
+            button.disabled = false;
+        }
     }
 
     async function loadAdminVersions(alias) {

@@ -138,6 +138,12 @@ h3 { font-size: 1.2rem; }
 .admin-exam-builder { margin-top: 1rem; border: 1px solid var(--wire); border-radius: 12px; background: #fff; }
 .admin-exam-builder summary { padding: 1rem; cursor: pointer; font-weight: 700; }
 .admin-exam-builder .form-panel { box-shadow: none; border: 0; border-top: 1px solid var(--wire); border-radius: 0; }
+.admin-user-panel { padding: 1rem; border-top: 1px solid var(--wire); }
+.admin-user-panel > label { display: block; margin-bottom: .4rem; font-weight: 700; }
+.admin-user-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 1rem; padding: 1rem; border: 1px solid var(--wire); border-radius: 12px; background: var(--panel); }
+.admin-user-row > div { display: grid; gap: .25rem; min-width: 0; }
+.admin-user-row code { width: fit-content; }
+.admin-user-row small { color: var(--muted); }
 .exam-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
 .exam-card { padding: 1.5rem; border: 1px solid var(--wire); border-radius: 14px; background: #fff; box-shadow: var(--shadow); }
 .exam-card dl { display: grid; grid-template-columns: 1fr auto; gap: .5rem; }
@@ -160,6 +166,11 @@ h3 { font-size: 1.2rem; }
 .site-footer { display: flex; justify-content: space-between; padding: 1.3rem clamp(1rem,4vw,4rem); border-top: 1px solid var(--wire); color: var(--muted); font-family: var(--utility); font-size: .68rem; }
 #system-status i { display: inline-block; width: 7px; height: 7px; margin-right: .4rem; border-radius: 50%; background: var(--packet-orange); }
 #system-status.online i { background: var(--success); }
+
+@media (max-width: 720px) {
+    .admin-user-row { grid-template-columns: 1fr auto; }
+    .admin-user-row .button { grid-column: 1 / -1; }
+}
 .toast-region { position: fixed; right: 1rem; bottom: 1rem; z-index: 50; display: grid; gap: .5rem; }
 .toast { max-width: 360px; padding: .85rem 1rem; border-left: 4px solid var(--signal-blue); border-radius: 7px; background: var(--ink); color: #fff; box-shadow: var(--shadow); }
 .toast.error { border-left-color: var(--packet-orange); }
