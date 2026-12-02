@@ -275,7 +275,6 @@ h3 { font-size: 1.2rem; }
 .exam-connection span { color: var(--muted); font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
 .exam-connection code, .exam-connection strong { overflow-wrap: anywhere; font-family: var(--utility); font-size: .78rem; }
 .exam-connection > div:first-child code { color: var(--signal-blue-dark); font-size: 1.05rem; font-weight: 800; letter-spacing: .04em; }
-.exam-endpoint { padding-top: .75rem; border-top: 1px dashed var(--wire-dark); }
 .exam-review-locked { display: grid; gap: .3rem; padding: 2rem; border: 1px dashed var(--wire-dark); border-radius: 9px; color: var(--muted); text-align: center; }
 .exam-review-locked b { color: var(--ink); }
 .exam-session-footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 1.25rem; padding: 1rem 1.2rem; border-top: 1px solid var(--wire); }
