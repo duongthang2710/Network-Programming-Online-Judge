@@ -10,6 +10,7 @@
     let pollTimer = null;
     let catalogSearchTimer = null;
     let catalogRequestId = 0;
+    let adminExamTemplates = [];
 
     const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
@@ -320,18 +321,26 @@
         } catch (error) { errorView("Không tải được lịch sử", error.message); }
     }
 
+    function adminViewMarkup(alias) {
+        return `<section class="admin-page"><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div>
+            <details class="admin-exam-builder"><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details>
+            <details class="admin-exam-builder" open><summary id="exam-builder-title">Tạo contest</summary><form id="exam-template-form" class="form-panel exam-template-form"><input name="templateId" type="hidden"><div class="exam-basics"><div class="field"><label>Mã contest</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên contest</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Điểm mỗi câu</label><input name="pointsEach" type="number" min="1" max="100" value="10" required></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option value="AFTER_FINISH">Sau khi nộp bài</option><option value="AFTER_DEADLINE">Sau khi hết giờ</option><option value="NONE">Không cho xem lại</option></select></div></div><fieldset class="exam-mode"><legend>Cách chọn câu hỏi</legend><div class="exam-mode-options"><label><input type="radio" name="selectionMode" value="MANUAL" checked><span><b>Chọn câu hỏi</b><small>Nhập alias theo thứ tự mong muốn</small></span></label><label><input type="radio" name="selectionMode" value="RANDOM"><span><b>Random theo người thi</b><small>5 câu, mỗi người có thể nhận đề khác</small></span></label></div></fieldset><section class="exam-mode-panel" data-exam-mode-panel="MANUAL"><div class="field"><label for="exam-aliases">Alias, mỗi dòng một mã</label><textarea id="exam-aliases" name="aliases" rows="5" required></textarea></div></section><section class="exam-mode-panel" data-exam-mode-panel="RANDOM" hidden><div class="random-exam-intro"><b>Thiết lập 5 vị trí câu hỏi</b><span>Để trống một vị trí để random từ toàn bộ ngân hàng. Câu hỏi không lặp lại trong cùng lượt thi.</span></div><div class="random-exam-slots">${randomExamSlotsMarkup()}</div></section><div class="form-actions"><button class="button button-primary" type="submit" id="save-exam-template">Tạo contest</button><button class="button button-quiet" type="button" id="cancel-exam-edit" hidden>Hủy chỉnh sửa</button></div></form></details>
+            <details class="admin-exam-builder" open><summary>Contest đang hoạt động</summary><div id="admin-exam-list" class="admin-exam-list"><div class="boot-state"><span class="packet-loader"></span></div></div></details>
+            <form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><div id="admin-workspace"></div></section>`;
+    }
+
     async function adminView(alias = "") {
         setActiveNav("admin");
         if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Khu vực này chỉ dành cho quản trị viên."); return; }
-        main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div><details class="admin-exam-builder" open><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details><form class="catalog-toolbar" id="admin-alias-form"><input class="search-input" name="alias" value="${escapeHtml(alias)}" placeholder="Nhập alias, ví dụ JNP-700" required><button class="button button-primary">Mở versions</button></form><details class="admin-exam-builder"><summary>Tạo contest</summary><form id="exam-template-form" class="form-panel exam-template-form"><div class="exam-basics"><div class="field"><label>Mã contest</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên contest</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option>AFTER_FINISH</option><option>AFTER_DEADLINE</option><option>NONE</option></select></div></div><fieldset class="exam-mode"><legend>Cách chọn câu hỏi</legend><div class="exam-mode-options"><label><input type="radio" name="selectionMode" value="MANUAL" checked><span><b>Chọn câu hỏi</b><small>Nhập alias như hiện tại</small></span></label><label><input type="radio" name="selectionMode" value="RANDOM"><span><b>Random theo người thi</b><small>5 câu, mỗi người có thể nhận đề khác</small></span></label></div></fieldset><section class="exam-mode-panel" data-exam-mode-panel="MANUAL"><div class="field"><label for="exam-aliases">Alias, mỗi dòng một mã</label><textarea id="exam-aliases" name="aliases" rows="5" required></textarea></div></section><section class="exam-mode-panel" data-exam-mode-panel="RANDOM" hidden><div class="random-exam-intro"><b>Thiết lập 5 vị trí câu hỏi</b><span>Để trống một vị trí để random từ toàn bộ ngân hàng. Câu hỏi không lặp lại trong cùng lượt thi.</span></div><div class="random-exam-slots">${randomExamSlotsMarkup()}</div></section><button class="button button-primary" type="submit">Tạo contest</button></form></details><div id="admin-workspace"></div></section>`;
+        main.innerHTML = adminViewMarkup(alias);
         document.querySelector("#admin-alias-form").onsubmit = event => { event.preventDefault(); adminView(new FormData(event.currentTarget).get("alias").trim().toUpperCase()); };
         const examForm = document.querySelector("#exam-template-form");
         examForm.onsubmit = createExamTemplate;
         setupExamTemplateForm(examForm);
+        document.querySelector("#cancel-exam-edit").onclick = () => resetExamTemplateForm(examForm, true);
         document.querySelector("#admin-user-status").onchange = loadAdminUsers;
-        await loadAdminUsers();
-        if (!alias) return;
-        await loadAdminVersions(alias);
+        await Promise.all([loadAdminUsers(), loadAdminExams()]);
+        if (alias) await loadAdminVersions(alias);
     }
 
     async function loadAdminUsers() {
@@ -428,16 +437,78 @@
         const button = form.querySelector("button[type='submit']");
         button.disabled = true;
         try {
-            const created = await api("/api/v1/admin/exams", { method: "POST", body: JSON.stringify({
+            const editing = Boolean(data.templateId);
+            const endpoint = editing ? `/api/v1/admin/exams/${encodeURIComponent(data.templateId)}` : "/api/v1/admin/exams";
+            const created = await api(endpoint, { method: editing ? "PUT" : "POST", body: JSON.stringify({
                 code: data.code, title: data.title, durationSeconds: Number(data.durationMinutes) * 60,
                 reviewPolicy: data.reviewPolicy, selectionMode: data.selectionMode,
-                questionAliases: aliases, randomSlots, pointsEach: 10
+                questionAliases: aliases, randomSlots, pointsEach: Number(data.pointsEach)
             }) });
-            toast(`Đã tạo contest ${created.code}${randomMode ? " với 5 vị trí random" : ""}`);
+            toast(`${editing ? "Đã cập nhật" : "Đã tạo"} contest ${created.code}${randomMode ? " với 5 vị trí random" : ""}`);
             form.reset();
-            resetExamTemplateForm(form);
+            resetExamTemplateForm(form, true);
+            await loadAdminExams();
         } catch (error) { toast(error.message, "error"); }
         finally { button.disabled = false; }
+    }
+
+    async function loadAdminExams() {
+        const target = document.querySelector("#admin-exam-list");
+        if (!target) return;
+        target.innerHTML = `<div class="boot-state"><span class="packet-loader"></span></div>`;
+        try {
+            adminExamTemplates = await api("/api/v1/admin/exams");
+            if (!adminExamTemplates.length) {
+                target.innerHTML = `<div class="empty-state"><h3>Chưa có contest</h3><p>Tạo contest đầu tiên bằng biểu mẫu phía trên.</p></div>`;
+                return;
+            }
+            target.innerHTML = adminExamTemplates.map(template => `<article class="admin-exam-row"><div class="admin-exam-code"><span>${escapeHtml(template.code)}</span><small>${template.selectionMode === "RANDOM" ? "Random theo người thi" : "Chọn câu hỏi"}</small></div><div class="admin-exam-name"><b>${escapeHtml(template.title)}</b><small>${template.questionCount} câu · ${Math.round(template.durationSeconds / 60)} phút · ${template.totalPoints} điểm</small></div><span class="state-tag">${escapeHtml(template.reviewPolicy)}</span><div class="admin-exam-actions"><button class="button button-secondary" type="button" data-edit-exam="${escapeHtml(template.id)}">Sửa</button><button class="button button-danger" type="button" data-delete-exam="${escapeHtml(template.id)}" data-exam-code="${escapeHtml(template.code)}">Xóa</button></div></article>`).join("");
+            target.querySelectorAll("[data-edit-exam]").forEach(button => {
+                button.onclick = () => editAdminExam(button.dataset.editExam);
+            });
+            target.querySelectorAll("[data-delete-exam]").forEach(button => {
+                button.onclick = () => deleteAdminExam(button.dataset.deleteExam, button.dataset.examCode);
+            });
+        } catch (error) {
+            target.innerHTML = `<div class="empty-state"><h3>Không tải được contest</h3><p>${escapeHtml(error.message)}</p></div>`;
+        }
+    }
+
+    function editAdminExam(templateId) {
+        const template = adminExamTemplates.find(item => item.id === templateId);
+        const form = document.querySelector("#exam-template-form");
+        if (!template || !form) return;
+        form.elements.templateId.value = template.id;
+        form.elements.code.value = template.code;
+        form.elements.title.value = template.title;
+        form.elements.durationMinutes.value = Math.round(template.durationSeconds / 60);
+        form.elements.pointsEach.value = template.pointsEach;
+        form.elements.reviewPolicy.value = template.reviewPolicy;
+        form.querySelector(`input[name="selectionMode"][value="${template.selectionMode}"]`).checked = true;
+        form.elements.aliases.value = template.questionAliases.join("\n");
+        syncExamSelectionMode(form);
+        form.querySelectorAll(".random-exam-slot").forEach((slot, index) => {
+            const filter = template.randomSlots[index]?.filter || {};
+            slot.querySelector("[data-random-family]").value = filter.protocolFamily || "";
+            updateRandomExamSlot(slot);
+            slot.querySelector("[data-random-protocol]").value = filter.protocolType || "";
+        });
+        document.querySelector("#exam-builder-title").textContent = `Sửa contest ${template.code}`;
+        document.querySelector("#save-exam-template").textContent = "Lưu thay đổi";
+        document.querySelector("#cancel-exam-edit").hidden = false;
+        form.closest("details").open = true;
+        form.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    async function deleteAdminExam(templateId, code) {
+        if (!window.confirm(`Xóa contest ${code}? Contest sẽ không nhận lượt thi mới, nhưng kết quả cũ vẫn được giữ.`)) return;
+        try {
+            await api(`/api/v1/admin/exams/${encodeURIComponent(templateId)}`, { method: "DELETE" });
+            const form = document.querySelector("#exam-template-form");
+            if (form?.elements.templateId.value === templateId) resetExamTemplateForm(form, true);
+            toast(`Đã xóa contest ${code}`);
+            await loadAdminExams();
+        } catch (error) { toast(error.message, "error"); }
     }
 
     function randomExamSlotsMarkup() {
@@ -473,9 +544,17 @@
         protocolSelect.innerHTML = `<option value="">${family ? `Mọi dạng ${escapeHtml(family)}` : "Random tất cả dạng bài"}</option>${protocols.map(protocol => `<option value="${protocol}">${escapeHtml(protocolTopic(protocol))}</option>`).join("")}`;
     }
 
-    function resetExamTemplateForm(form) {
+    function resetExamTemplateForm(form, resetValues = false) {
+        if (resetValues) form.reset();
         form.querySelectorAll(".random-exam-slot").forEach(updateRandomExamSlot);
         syncExamSelectionMode(form);
+        form.elements.templateId.value = "";
+        const title = document.querySelector("#exam-builder-title");
+        const submit = document.querySelector("#save-exam-template");
+        const cancel = document.querySelector("#cancel-exam-edit");
+        if (title) title.textContent = "Tạo contest";
+        if (submit) submit.textContent = "Tạo contest";
+        if (cancel) cancel.hidden = true;
     }
 
     async function examsView() {
@@ -499,6 +578,8 @@
     async function examSessionView(sessionId) {
         setActiveNav("exams");
         if (!state.user) { location.hash = "#/login"; return; }
+        const previouslyOpen = new Set([...document.querySelectorAll(".exam-question[open]")]
+            .map(item => Number(item.dataset.position)));
         try {
             const session = await api(`/api/v1/exams/sessions/${sessionId}`);
             const closed = session.state !== "ACTIVE";
@@ -510,15 +591,30 @@
                 )));
                 loaded.forEach(access => { state.examAccess[sessionId][access.position] = access; });
             }
+            const questionNav = session.items.map(item => {
+                const accepted = item.verdict === "ACCEPTED";
+                return `<button class="exam-question-jump" type="button" data-jump-question="${item.position}" data-state="${accepted ? "accepted" : item.verdict ? "judged" : "pending"}"><span>${item.position}</span><small>${accepted ? "AC" : item.verdict ? "Đã chấm" : "Chưa nộp"}</small></button>`;
+            }).join("");
             const itemHtml = session.items.map(item => {
                 const access = state.examAccess[sessionId]?.[item.position];
                 const qCode = access?.qCode || item.qCode;
-                const connection = access ? `<small>Exam Server: <strong>${escapeHtml(access.examServer)}</strong></small><small><code>${escapeHtml(access.endpoint)}</code></small>` : "";
-                return `<div class="question-row"><span class="question-alias">CÂU ${item.position}</span><span class="question-title">${escapeHtml(item.questionAlias)} · ${escapeHtml(item.questionTitle)}${connection}</span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="level-tag" data-level="${item.verdict === "ACCEPTED" ? "EASY" : item.verdict ? "HARD" : ""}">${escapeHtml(item.verdict || (item.attemptId ? "ĐÃ KẾT NỐI" : "CHƯA NỘP"))}</span>${qCode ? `<button class="button button-secondary" data-copy-qcode="${escapeHtml(qCode)}">qCode: ${escapeHtml(qCode)}</button>` : ""}</div>`;
+                const verdict = item.verdict || (item.attemptId ? "ĐÃ KẾT NỐI" : "CHƯA NỘP");
+                const connection = qCode ? `<aside class="exam-connection"><div><span>qCode</span><code>${escapeHtml(qCode)}</code></div>${access ? `<div><span>Exam Server</span><strong>${escapeHtml(access.examServer)}</strong></div><div class="exam-endpoint"><span>Endpoint</span><code>${escapeHtml(access.endpoint)}</code></div>` : ""}<button class="button button-secondary" type="button" data-copy-qcode="${escapeHtml(qCode)}">Sao chép qCode</button></aside>` : "";
+                const statement = item.statementHtml
+                    ? `<div class="statement exam-statement">${sanitizedStatement(item.statementHtml)}</div>`
+                    : `<div class="exam-review-locked"><b>Nội dung đề đang được khóa</b><span>Chính sách của contest không cho phép xem lại đề ở thời điểm này.</span></div>`;
+                const open = previouslyOpen.size ? previouslyOpen.has(item.position) : item.position === 1;
+                return `<details class="exam-question" data-position="${item.position}" id="exam-question-${item.position}" ${open ? "open" : ""}><summary><span class="exam-question-number">Câu ${item.position}</span><span class="exam-question-heading"><b>${escapeHtml(item.questionTitle)}</b><small>${escapeHtml(item.questionAlias)}</small></span><span class="protocol-tag">${escapeHtml(item.protocolType)}</span><span class="exam-verdict" data-state="${item.verdict === "ACCEPTED" ? "accepted" : item.verdict ? "judged" : "pending"}">${escapeHtml(verdict)}</span><span class="exam-chevron" aria-hidden="true">⌄</span></summary><div class="exam-question-body"><article>${statement}</article>${connection}</div></details>`;
             }).join("");
-            main.innerHTML = `<section><div class="page-heading"><div><p class="eyebrow">${escapeHtml(session.state)} · ${escapeHtml(session.reviewPolicy)}</p><h1>${escapeHtml(session.templateTitle)}</h1></div><span class="countdown" id="countdown">--:--</span></div><div class="score-strip"><b>${session.score}/${session.totalPoints} điểm</b><span>${session.items.filter(item => item.verdict === "ACCEPTED").length}/${session.items.length} câu AC</span></div><p class="auth-note">Mỗi câu trong lượt thi này có qCode riêng. Mở lại đúng lượt thi vẫn giữ mã; bắt đầu lượt thi mới sẽ nhận bộ mã khác.</p><div class="question-list">${itemHtml}</div>${closed ? `<p class="auth-note">${session.reviewAllowed ? "Đã mở quyền xem lại theo chính sách bộ đề." : "Bộ đề này chưa cho phép xem lại nội dung."}</p>` : `<button class="button button-danger" id="finish-exam">Kết thúc và chấm điểm</button>`}</section>`;
+            const acceptedCount = session.items.filter(item => item.verdict === "ACCEPTED").length;
+            main.innerHTML = `<section class="exam-workspace"><header class="exam-session-header"><div><p class="eyebrow">${escapeHtml(session.state)} · ${escapeHtml(session.reviewPolicy)}</p><h1>${escapeHtml(session.templateTitle)}</h1><p>Mỗi câu có qCode riêng cho lượt thi này.</p></div><div class="exam-clock"><span>Còn lại</span><strong class="countdown" id="countdown">--:--</strong></div></header><div class="exam-progress"><div><b>${session.score}/${session.totalPoints}</b><span>điểm</span></div><div><b>${acceptedCount}/${session.items.length}</b><span>câu Accepted</span></div><nav aria-label="Đi tới câu hỏi">${questionNav}</nav></div><div class="exam-question-list">${itemHtml}</div><footer class="exam-session-footer">${closed ? `<p>${session.reviewAllowed ? "Đã mở quyền xem lại theo chính sách contest." : "Contest không cho phép xem lại nội dung đề."}</p>` : `<p>Đồng hồ tiếp tục chạy khi đóng trang. Hãy kiểm tra đủ qCode trước khi làm bài.</p><button class="button button-danger" id="finish-exam">Kết thúc và chấm điểm</button>`}</footer></section>`;
             updateCountdown(session.deadlineAt);
             document.querySelectorAll("[data-copy-qcode]").forEach(button => button.onclick = () => copyText(button.dataset.copyQcode, "Đã sao chép qCode"));
+            document.querySelectorAll("[data-jump-question]").forEach(button => button.onclick = () => {
+                const question = document.querySelector(`#exam-question-${button.dataset.jumpQuestion}`);
+                question.open = true;
+                question.scrollIntoView({ behavior: "smooth", block: "start" });
+            });
             if (!closed) {
                 document.querySelector("#finish-exam").onclick = () => finishExam(session.id);
                 pollTimer = setTimeout(() => examSessionView(sessionId), 5000);
