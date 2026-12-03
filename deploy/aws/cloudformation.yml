@@ -88,7 +88,7 @@ Resources:
         - {IpProtocol: udp, FromPort: 2250, ToPort: 2250, CidrIp: !Ref ClientCidr, Description: MIXED UDP}
         - {IpProtocol: tcp, FromPort: 2251, ToPort: 2251, CidrIp: !Ref ClientCidr, Description: MIXED TCP}
       SecurityGroupEgress:
-        - {IpProtocol: '-1', CidrIp: 0.0.0.0/0, Description: Updates, ACME and PTIT WSDL}
+        - {IpProtocol: '-1', CidrIp: 0.0.0.0/0, Description: 'Updates, ACME and PTIT WSDL'}
       Tags: [{Key: Name, Value: npoj-sg}]
 
   BackupBucket:
