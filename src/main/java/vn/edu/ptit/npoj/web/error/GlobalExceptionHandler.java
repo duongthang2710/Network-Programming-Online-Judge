@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import vn.edu.ptit.npoj.application.network.NetworkJudgeException;
+import vn.edu.ptit.npoj.observability.RequestCorrelationFilter;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -131,6 +132,7 @@ public class GlobalExceptionHandler {
                 status.value(),
                 code,
                 message,
+                RequestCorrelationFilter.currentRequestId(),
                 path,
                 fieldErrors
         );

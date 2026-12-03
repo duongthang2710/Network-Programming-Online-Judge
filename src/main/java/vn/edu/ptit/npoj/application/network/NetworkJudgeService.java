@@ -15,6 +15,7 @@ import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptSnapshot;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.observability.JudgeMetrics;
 
 @Service
 public class NetworkJudgeService implements NetworkJudge {
@@ -26,6 +27,7 @@ public class NetworkJudgeService implements NetworkJudge {
     private final RequestIdGenerator requestIdGenerator;
     private final RuntimeQCodeHasher qCodeHasher;
     private final Clock clock;
+    private final JudgeMetrics metrics;
 
     public NetworkJudgeService(
             AttemptClaimService claimService,
@@ -34,7 +36,8 @@ public class NetworkJudgeService implements NetworkJudge {
             QuestionHandlerRegistry handlers,
             RequestIdGenerator requestIdGenerator,
             RuntimeQCodeHasher qCodeHasher,
-            Clock clock
+            Clock clock,
+            JudgeMetrics metrics
     ) {
         this.claimService = claimService;
         this.attemptRepository = attemptRepository;
@@ -43,6 +46,7 @@ public class NetworkJudgeService implements NetworkJudge {
         this.requestIdGenerator = requestIdGenerator;
         this.qCodeHasher = qCodeHasher;
         this.clock = clock;
+        this.metrics = metrics;
     }
 
     @Override
@@ -76,6 +80,7 @@ public class NetworkJudgeService implements NetworkJudge {
                         normalizedStudentCode, qCodeHash, protocolTypes, clock.instant());
         if (reusable.isPresent()) {
             var existing = reusable.orElseThrow();
+            metrics.challenge(existing.protocolType(), true);
             return new NetworkChallenge(
                     existing.attemptId(),
                     existing.requestId(),
@@ -103,6 +108,7 @@ public class NetworkJudgeService implements NetworkJudge {
         attemptRepository.appendEvent(
                 attempt.id(), "CHALLENGE", "INPUT_GENERATED", clock.instant()
         );
+        metrics.challenge(protocolType, false);
         return new NetworkChallenge(
                 attempt.id(), requestId, generated.payload(), protocolType
         );
@@ -196,6 +202,7 @@ public class NetworkJudgeService implements NetworkJudge {
                 attemptRepository.appendEvent(
                         attemptId, "TRANSPORT", "ATTEMPT_FAILED", clock.instant()
                 );
+                metrics.verdict(snapshot.protocolType(), verdict);
             }
         });
     }
@@ -207,6 +214,7 @@ public class NetworkJudgeService implements NetworkJudge {
     ) {
         var snapshot = optionalSnapshot.orElse(null);
         if (snapshot == null) {
+            metrics.verdict(submittedProtocol, Verdict.REPLAY_REJECTED);
             return Verdict.REPLAY_REJECTED;
         }
         Verdict verdict;
@@ -226,11 +234,13 @@ public class NetworkJudgeService implements NetworkJudge {
                 snapshot.attemptId(), snapshot.version(), answer, verdict, errorCode, now
         );
         if (!closed) {
+            metrics.verdict(snapshot.protocolType(), Verdict.REPLAY_REJECTED);
             return Verdict.REPLAY_REJECTED;
         }
         attemptRepository.appendEvent(
                 snapshot.attemptId(), "JUDGE", "ATTEMPT_CLOSED_" + verdict.name(), now
         );
+        metrics.verdict(snapshot.protocolType(), verdict);
         return verdict;
     }
 

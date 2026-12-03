@@ -9,6 +9,7 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 import vn.edu.ptit.npoj.web.error.ApiErrorResponse;
+import vn.edu.ptit.npoj.observability.RequestCorrelationFilter;
 
 @Component
 public class SecurityErrorWriter {
@@ -34,7 +35,8 @@ public class SecurityErrorWriter {
         response.setHeader("Cache-Control", "no-store, private");
         response.setHeader("Pragma", "no-cache");
         jsonMapper.writeValue(response.getOutputStream(), new ApiErrorResponse(
-                clock.instant(), status, code, message, path, Map.of()
+                clock.instant(), status, code, message,
+                RequestCorrelationFilter.currentRequestId(), path, Map.of()
         ));
     }
 }

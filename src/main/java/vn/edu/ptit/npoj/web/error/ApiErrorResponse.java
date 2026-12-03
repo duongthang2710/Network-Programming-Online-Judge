@@ -8,6 +8,7 @@ public record ApiErrorResponse(
         int status,
         String code,
         String message,
+        String requestId,
         String path,
         Map<String, String> fieldErrors
 ) {

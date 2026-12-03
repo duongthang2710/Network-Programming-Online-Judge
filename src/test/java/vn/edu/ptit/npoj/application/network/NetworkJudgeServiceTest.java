@@ -30,6 +30,8 @@ import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptSnapshot;
 import vn.edu.ptit.npoj.domain.attempt.QuestionRuntimeDescriptor;
 import vn.edu.ptit.npoj.domain.attempt.ReusableNetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
+import vn.edu.ptit.npoj.observability.JudgeMetrics;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.domain.judge.QuestionHandler;
 
@@ -64,7 +66,8 @@ class NetworkJudgeServiceTest {
                 new QuestionHandlerRegistry(List.of(handler)),
                 requestIds,
                 new RuntimeQCodeHasher(),
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new JudgeMetrics(new SimpleMeterRegistry())
         );
 
         var challenge = service.begin(
@@ -94,7 +97,8 @@ class NetworkJudgeServiceTest {
                 new QuestionHandlerRegistry(List.of(new Q1511Handler())),
                 mock(RequestIdGenerator.class),
                 new RuntimeQCodeHasher(),
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new JudgeMetrics(new SimpleMeterRegistry())
         );
         var id = UUID.randomUUID();
         when(network.findAwaitingById(id)).thenReturn(Optional.empty());
@@ -127,7 +131,8 @@ class NetworkJudgeServiceTest {
                 new QuestionHandlerRegistry(List.of(new Q1612Handler())),
                 mock(RequestIdGenerator.class),
                 hasher,
-                Clock.fixed(NOW, ZoneOffset.UTC)
+                Clock.fixed(NOW, ZoneOffset.UTC),
+                new JudgeMetrics(new SimpleMeterRegistry())
         );
 
         var challenge = service.begin(
@@ -159,7 +164,8 @@ class NetworkJudgeServiceTest {
         var service = new NetworkJudgeService(
                 mock(AttemptClaimService.class), attempts, network,
                 new QuestionHandlerRegistry(List.of(handler)), mock(RequestIdGenerator.class),
-                hasher, Clock.fixed(NOW, ZoneOffset.UTC));
+                hasher, Clock.fixed(NOW, ZoneOffset.UTC),
+                new JudgeMetrics(new SimpleMeterRegistry()));
 
         assertThat(service.submitForCredentialsOneOf(
                 "b21dccn001", "CharCode", "answer", protocols))

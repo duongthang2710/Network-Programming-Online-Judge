@@ -33,7 +33,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
   endpoint:
     health:
       probes:
@@ -42,6 +42,13 @@ management:
   info:
     env:
       enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} level=%-5level requestId=%X{requestId:-none} logger=%logger{36} message=%msg%n"
 
 info:
   app:
@@ -65,6 +72,12 @@ app:
   attempt:
     ttl: ${ATTEMPT_TTL:10m}
     expiration-scan-interval: ${ATTEMPT_EXPIRATION_SCAN_INTERVAL:30s}
+  rate-limit:
+    enabled: ${RATE_LIMIT_ENABLED:true}
+    auth-per-minute: ${RATE_LIMIT_AUTH_PER_MINUTE:30}
+    api-per-minute: ${RATE_LIMIT_API_PER_MINUTE:300}
+    judge-per-minute: ${RATE_LIMIT_JUDGE_PER_MINUTE:180}
+    cleanup-interval: ${RATE_LIMIT_CLEANUP_INTERVAL:5m}
   network:
     enabled: ${NETWORK_ENABLED:false}
     bind-address: ${NETWORK_BIND_ADDRESS:0.0.0.0}

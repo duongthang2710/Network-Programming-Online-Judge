@@ -32,6 +32,7 @@ import vn.edu.ptit.npoj.persistence.attempt.JdbcNetworkAttemptRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionCatalogRepository;
 import vn.edu.ptit.npoj.persistence.question.JdbcQuestionImportRepository;
 import vn.edu.ptit.npoj.persistence.exam.JdbcExamRepository;
+import vn.edu.ptit.npoj.persistence.security.JdbcRateLimitStore;
 
 @Testcontainers(disabledWithoutDocker = true)
 class DatabaseMigrationTest {
@@ -71,9 +72,26 @@ class DatabaseMigrationTest {
                     "exam_template_random_slot",
                     "exam_session_item",
                     "account_review_event",
+                    "api_rate_limit_bucket",
                     "flyway_schema_history"
             ));
         }
+    }
+
+    @Test
+    void sharesRateLimitCountersThroughPostgreSql() {
+        var dataSource = new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()
+        );
+        var store = new JdbcRateLimitStore(new NamedParameterJdbcTemplate(dataSource));
+        String key = "auth:203.0.113." + java.util.concurrent.ThreadLocalRandom.current().nextInt(256);
+
+        assertThat(store.increment(key, 123L, 2))
+                .isEqualTo(new vn.edu.ptit.npoj.security.RateLimitStore.RateLimitDecision(true, 1));
+        assertThat(store.increment(key, 123L, 2))
+                .isEqualTo(new vn.edu.ptit.npoj.security.RateLimitStore.RateLimitDecision(true, 0));
+        assertThat(store.increment(key, 123L, 2).allowed()).isFalse();
+        assertThat(store.deleteBefore(124L)).isGreaterThanOrEqualTo(1);
     }
 
     @Test

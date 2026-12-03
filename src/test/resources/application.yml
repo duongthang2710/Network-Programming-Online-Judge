@@ -19,6 +19,12 @@ app:
   attempt:
     ttl: 10m
     expiration-scan-interval: 30s
+  rate-limit:
+    enabled: false
+    auth-per-minute: 30
+    api-per-minute: 300
+    judge-per-minute: 180
+    cleanup-interval: 5m
   network:
     enabled: false
     bind-address: 127.0.0.1
