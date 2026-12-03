@@ -23,6 +23,8 @@ application-local.yml
 *.log
 /logs/
 /data/
+/backups/
+/.deploy/
 
 # Test and tooling output
 /.testcontainers.properties
