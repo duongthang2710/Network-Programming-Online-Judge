@@ -1,0 +1,23 @@
+{
+  "agent": {"metrics_collection_interval": 60, "run_as_user": "root"},
+  "metrics": {
+    "namespace": "NPOJ",
+    "append_dimensions": {"InstanceId": "${aws:InstanceId}"},
+    "metrics_collected": {
+      "cpu": {"measurement": ["cpu_usage_idle", "cpu_usage_iowait"], "totalcpu": true},
+      "disk": {"measurement": ["used_percent", "inodes_free"], "resources": ["/"]},
+      "mem": {"measurement": ["mem_used_percent"]},
+      "swap": {"measurement": ["swap_used_percent"]}
+    }
+  },
+  "logs": {
+    "logs_collected": {
+      "files": {
+        "collect_list": [
+          {"file_path": "/var/log/npoj-bootstrap.log", "log_group_name": "/npoj/bootstrap", "log_stream_name": "{instance_id}"},
+          {"file_path": "/opt/npoj/logs/*.log", "log_group_name": "/npoj/application", "log_stream_name": "{instance_id}"}
+        ]
+      }
+    }
+  }
+}

@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up the NPOJ PostgreSQL database
+After=npoj.service
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/npoj
+EnvironmentFile=/opt/npoj/.env
+ExecStart=/opt/npoj/deploy/scripts/backup.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

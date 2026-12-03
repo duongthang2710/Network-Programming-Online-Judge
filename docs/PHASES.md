@@ -110,7 +110,7 @@ Trạng thái: đang triển khai.
   cookie `HttpOnly`/`SameSite=Strict` và HTTPS-ready config đã được kiểm thử.
 
 - Rate limits, observability, backup/restore và incident behavior.
-- Load/soak test 50–100 người dùng.
+- Load/soak gate 5–10 người dùng; 50–100 là stress test tùy chọn theo phạm vi vận hành mới.
 - Docker production, Caddy, EC2, budget alarms và runbook.
 - Quality gate: đạt SLO, restore drill thành công và deploy/rollback có kiểm chứng.
 

@@ -1,0 +1,18 @@
+[Unit]
+Description=Network Programming Online Judge containers
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=/opt/npoj
+EnvironmentFile=/opt/npoj/.env
+ExecStart=/usr/bin/docker compose --profile production -f compose.yml -f compose.network.yml -f compose.production.yml up -d --no-build
+ExecStop=/usr/bin/docker compose --profile production -f compose.yml -f compose.network.yml -f compose.production.yml stop
+TimeoutStartSec=300
+TimeoutStopSec=90
+
+[Install]
+WantedBy=multi-user.target

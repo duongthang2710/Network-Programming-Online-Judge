@@ -1,0 +1,216 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: NPOJ single-node production for 5-10 active users
+
+Parameters:
+  InstanceType:
+    Type: String
+    Default: t3.small
+    AllowedValues: [t3.small, t3.medium]
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+  ClientCidr:
+    Type: String
+    Default: 0.0.0.0/0
+    Description: CIDR allowed to reach the public judge protocol ports
+  AlertEmail:
+    Type: String
+    Description: Email that receives AWS Budget notifications
+  MonthlyBudgetUsd:
+    Type: Number
+    Default: 25
+    MinValue: 5
+  ComposeVersion:
+    Type: String
+    Default: v2.32.4
+
+Resources:
+  JudgeVpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: 10.42.0.0/16
+      EnableDnsHostnames: true
+      EnableDnsSupport: true
+      Tags: [{Key: Name, Value: npoj-vpc}]
+
+  InternetGateway:
+    Type: AWS::EC2::InternetGateway
+
+  GatewayAttachment:
+    Type: AWS::EC2::VPCGatewayAttachment
+    Properties:
+      VpcId: !Ref JudgeVpc
+      InternetGatewayId: !Ref InternetGateway
+
+  PublicSubnet:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref JudgeVpc
+      CidrBlock: 10.42.1.0/24
+      MapPublicIpOnLaunch: true
+      AvailabilityZone: !Select [0, !GetAZs '']
+      Tags: [{Key: Name, Value: npoj-public}]
+
+  PublicRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref JudgeVpc
+
+  DefaultRoute:
+    Type: AWS::EC2::Route
+    DependsOn: GatewayAttachment
+    Properties:
+      RouteTableId: !Ref PublicRouteTable
+      DestinationCidrBlock: 0.0.0.0/0
+      GatewayId: !Ref InternetGateway
+
+  PublicRouteAssociation:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PublicSubnet
+      RouteTableId: !Ref PublicRouteTable
+
+  JudgeSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: HTTPS and explicit NPOJ protocol ports; no SSH or PostgreSQL
+      VpcId: !Ref JudgeVpc
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0, Description: ACME and HTTP redirect}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTPS}
+        - {IpProtocol: udp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0, Description: HTTP3}
+        - {IpProtocol: tcp, FromPort: 1098, ToPort: 1099, CidrIp: !Ref ClientCidr, Description: RMI object and registry}
+        - {IpProtocol: tcp, FromPort: 2206, ToPort: 2211, CidrIp: !Ref ClientCidr, Description: TCP judge services}
+        - {IpProtocol: udp, FromPort: 2207, ToPort: 2209, CidrIp: !Ref ClientCidr, Description: UDP judge services}
+        - {IpProtocol: tcp, FromPort: 2221, ToPort: 2221, CidrIp: !Ref ClientCidr, Description: SOAP judge}
+        - {IpProtocol: tcp, FromPort: 2230, ToPort: 2230, CidrIp: !Ref ClientCidr, Description: REST judge}
+        - {IpProtocol: tcp, FromPort: 2240, ToPort: 2240, CidrIp: !Ref ClientCidr, Description: gRPC judge}
+        - {IpProtocol: udp, FromPort: 2250, ToPort: 2250, CidrIp: !Ref ClientCidr, Description: MIXED UDP}
+        - {IpProtocol: tcp, FromPort: 2251, ToPort: 2251, CidrIp: !Ref ClientCidr, Description: MIXED TCP}
+      SecurityGroupEgress:
+        - {IpProtocol: '-1', CidrIp: 0.0.0.0/0, Description: Updates, ACME and PTIT WSDL}
+      Tags: [{Key: Name, Value: npoj-sg}]
+
+  BackupBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: expire-old-backups
+            Status: Enabled
+            Prefix: backups/
+            ExpirationInDays: 45
+            NoncurrentVersionExpiration: {NoncurrentDays: 14}
+
+  InstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore
+        - arn:aws:iam::aws:policy/CloudWatchAgentServerPolicy
+      Policies:
+        - PolicyName: npoj-backup-bucket
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [s3:ListBucket]
+                Resource: !GetAtt BackupBucket.Arn
+              - Effect: Allow
+                Action: [s3:GetObject, s3:PutObject, s3:AbortMultipartUpload]
+                Resource: !Sub '${BackupBucket.Arn}/backups/*'
+
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties:
+      Roles: [!Ref InstanceRole]
+
+  JudgeInstance:
+    Type: AWS::EC2::Instance
+    CreationPolicy:
+      ResourceSignal: {Timeout: PT15M}
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      SubnetId: !Ref PublicSubnet
+      SecurityGroupIds: [!Ref JudgeSecurityGroup]
+      Monitoring: true
+      MetadataOptions:
+        HttpEndpoint: enabled
+        HttpTokens: required
+        HttpPutResponseHopLimit: 2
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs:
+            VolumeSize: 20
+            VolumeType: gp3
+            Encrypted: true
+            DeleteOnTermination: true
+      UserData:
+        Fn::Base64: !Sub |
+          #!/bin/bash
+          set -euxo pipefail
+          exec > >(tee /var/log/npoj-bootstrap.log | logger -t npoj-bootstrap -s 2>/dev/console) 2>&1
+          dnf update -y
+          dnf install -y docker git aws-cfn-bootstrap
+          systemctl enable --now docker
+          mkdir -p /usr/local/lib/docker/cli-plugins /opt/npoj
+          curl -fL "https://github.com/docker/compose/releases/download/${ComposeVersion}/docker-compose-linux-x86_64" \
+            -o /usr/local/lib/docker/cli-plugins/docker-compose
+          chmod 0755 /usr/local/lib/docker/cli-plugins/docker-compose
+          usermod -aG docker ec2-user
+          chown ec2-user:ec2-user /opt/npoj
+          /opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource JudgeInstance --region ${AWS::Region}
+      Tags:
+        - {Key: Name, Value: npoj-production}
+
+  JudgeElasticIp:
+    Type: AWS::EC2::EIP
+    Properties: {Domain: vpc}
+
+  JudgeElasticIpAssociation:
+    Type: AWS::EC2::EIPAssociation
+    Properties:
+      AllocationId: !GetAtt JudgeElasticIp.AllocationId
+      InstanceId: !Ref JudgeInstance
+
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub '${AWS::StackName}-monthly'
+        BudgetLimit: {Amount: !Ref MonthlyBudgetUsd, Unit: USD}
+        BudgetType: COST
+        TimeUnit: MONTHLY
+      NotificationsWithSubscribers:
+        - Notification: {ComparisonOperator: GREATER_THAN, NotificationType: ACTUAL, Threshold: 50, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {ComparisonOperator: GREATER_THAN, NotificationType: ACTUAL, Threshold: 80, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+        - Notification: {ComparisonOperator: GREATER_THAN, NotificationType: FORECASTED, Threshold: 100, ThresholdType: PERCENTAGE}
+          Subscribers: [{SubscriptionType: EMAIL, Address: !Ref AlertEmail}]
+
+Outputs:
+  InstanceId: {Value: !Ref JudgeInstance}
+  PublicIp: {Value: !Ref JudgeElasticIp}
+  BackupBucketName: {Value: !Ref BackupBucket}
+  SsmStartSession:
+    Value: !Sub 'aws ssm start-session --target ${JudgeInstance}'

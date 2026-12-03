@@ -111,6 +111,10 @@ Phase 7 bổ sung website tại `/`: auth, catalog, chi tiết đề, qCode/live
 admin version/publish và thi thử có deadline/scoring. Website là static SPA do Spring Boot
 phục vụ nên không cần Node.js khi build/deploy. Xem [`docs/PHASE_7.md`](docs/PHASE_7.md).
 
+Phase 8 bổ sung rate limit dùng chung, request correlation, Prometheus metrics, production
+Compose/Caddy, backup/restore drill, deploy/rollback và CloudFormation AWS cho 5–10 người dùng.
+Xem [`docs/PHASE_8.md`](docs/PHASE_8.md).
+
 Chạy đầy đủ kiểm thử:
 
 ```powershell
@@ -121,4 +125,5 @@ Chạy đầy đủ kiểm thử:
 
 - [Kế hoạch tổng thể](PLAN.md)
 - [Lộ trình phase](docs/PHASES.md)
+- [Runbook production Phase 8](docs/PHASE_8.md)
 
