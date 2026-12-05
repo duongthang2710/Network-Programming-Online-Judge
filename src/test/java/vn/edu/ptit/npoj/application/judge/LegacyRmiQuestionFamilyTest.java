@@ -2,6 +2,8 @@ package vn.edu.ptit.npoj.application.judge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
@@ -33,20 +35,30 @@ class LegacyRmiQuestionFamilyTest {
 
     @Test
     void correctedPrimitiveProfilesUseThePublishedPayloadAndAnswerTypes() {
-        assertThat(challenge("JNP-1312").expectedAnswer()).isEqualTo("GHI^_`");
-        assertThat(challenge("JNP-1313").expectedAnswer()).isEqualTo("65,3,66,2,67,1");
-        assertThat(challenge("JNP-1316").expectedAnswer()).isEqualTo("010100177");
-        assertThat(challenge("JNP-1317").expectedAnswer()).isEqualTo("7,0");
-        assertThat(challenge("JNP-1318").expectedAnswer()).isEqualTo("2,4,6,1,3,5");
-        assertThat(challenge("JNP-1319").expectedAnswer()).isEqualTo("3,1");
-        assertThat(challenge("JNP-1320").expectedAnswer()).isEqualTo("4,3");
+        assertThat(challenge("JNP-1312").payload()).matches("\\d+(,\\d+)+");
+        assertThat(challenge("JNP-1313").expectedAnswer()).matches("\\d+(,\\d+)+");
+        assertThat(challenge("JNP-1316").expectedAnswer()).matches("[0-7]+");
+        assertThat(challenge("JNP-1317").expectedAnswer()).matches("\\d+,\\d+");
+        assertThat(challenge("JNP-1318").expectedAnswer()).matches("\\d+(,\\d+)+");
+        assertThat(challenge("JNP-1319").expectedAnswer()).matches("\\d+,\\d+");
+        assertThat(challenge("JNP-1320").expectedAnswer()).matches("\\d+,\\d+");
 
-        assertThat(challenge("JNP-1322").payload()).isEqualTo("STRING:9,2,7,4,3;3");
-        assertThat(challenge("JNP-1329").expectedAnswer()).isEqualTo("5;10,10,5,2,1");
-        assertThat(challenge("JNP-1330").payload()).isEqualTo("STRING:1,3,5");
-        assertThat(challenge("JNP-1330").expectedAnswer()).isEqualTo("1,5,3");
-        assertThat(challenge("JNP-1331").payload()).isEqualTo("lipps asvph");
-        assertThat(challenge("JNP-1339").expectedAnswer()).isEqualTo("name: judge; port: 2209");
+        assertThat(challenge("JNP-1322").payload()).startsWith("STRING:").contains(";");
+        assertThat(challenge("JNP-1329").expectedAnswer()).matches("\\d+;(10|5|2|1)(,(10|5|2|1))*");
+        assertThat(challenge("JNP-1330").payload()).startsWith("STRING:");
+        assertThat(challenge("JNP-1330").expectedAnswer()).matches("\\d+(,\\d+)+");
+        assertThat(challenge("JNP-1331").payload()).matches("[a-z ]+");
+        assertThat(challenge("JNP-1339").expectedAnswer()).matches("name: [a-z]+; port: \\d+");
+    }
+
+    @Test
+    void everyLegacyRmiQuestionVariesAcrossAttemptSeeds() {
+        for (var handler : family.handlers()) {
+            long variants = IntStream.range(1, 9).mapToObj(handler::generate)
+                    .map(challenge -> challenge.payload() + "\u0000" + challenge.expectedAnswer())
+                    .distinct().count();
+            assertThat(variants).as(handler.alias()).isGreaterThan(1);
+        }
     }
 
     private vn.edu.ptit.npoj.domain.judge.GeneratedChallenge challenge(String alias) {

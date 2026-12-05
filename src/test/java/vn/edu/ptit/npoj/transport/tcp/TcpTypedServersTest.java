@@ -140,13 +140,17 @@ class TcpTypedServersTest {
     void dataStreamSupportsEveryLegacyTypedShape() throws Exception {
         var judge = mock(NetworkJudge.class);
         when(judge.begin("B21DCCN001", "Pair0001", ProtocolType.TCP_DATA))
-                .thenReturn(challenge(TcpDataServer.LEGACY_PAIR_PREFIX + "7,9"));
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "7,9", "JNP-800"));
         when(judge.begin("B21DCCN001", "Caes0001", ProtocolType.TCP_DATA))
-                .thenReturn(challenge(TcpDataServer.LEGACY_CAESAR_PREFIX + "khoor zruog;3"));
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "khoor zruog;3", "JNP-914"));
         when(judge.begin("B21DCCN001", "Sing0001", ProtocolType.TCP_DATA))
-                .thenReturn(challenge(TcpDataServer.LEGACY_SINGLE_INT_PREFIX + "42"));
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "42", "JNP-995"));
         when(judge.begin("B21DCCN001", "Blok0001", ProtocolType.TCP_DATA))
-                .thenReturn(challenge(TcpDataServer.LEGACY_BLOCK_PREFIX + "3;1,2,3,4,5"));
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "3;1,2,3,4,5", "JNP-1446"));
+        when(judge.begin("B21DCCN001", "Prob0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "1,2,3,4,5,6,1,6", "JNP-981"));
+        when(judge.begin("B21DCCN001", "Stat0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "2,4,6,8", "JNP-988"));
 
         var server = new TcpDataServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
         server.start();
@@ -170,8 +174,37 @@ class TcpTypedServersTest {
                 assertThat(socket.input().readUTF()).isEqualTo("1,2,3,4,5");
                 socket.output().writeUTF("3,2,1,5,4"); socket.output().flush();
             }
+            try (var socket = dataSocket(server.boundPort(), "Prob0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(8);
+                for (int expected = 1; expected <= 6; expected++) {
+                    assertThat(socket.input().readInt()).isEqualTo(expected);
+                }
+                assertThat(socket.input().readInt()).isEqualTo(1);
+                assertThat(socket.input().readInt()).isEqualTo(6);
+                for (float value : new float[]{.25f, .125f, .125f, .125f, .125f, .25f}) {
+                    socket.output().writeFloat(value);
+                }
+                socket.output().flush();
+            }
+            try (var socket = dataSocket(server.boundPort(), "Stat0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(4);
+                for (int expected : new int[]{2, 4, 6, 8}) {
+                    assertThat(socket.input().readInt()).isEqualTo(expected);
+                }
+                socket.output().writeInt(20);
+                socket.output().writeFloat(5.0f);
+                socket.output().writeFloat(5.0f);
+                socket.output().flush();
+            }
             verify(judge, timeout(2_000)).submitTcp(
                     org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("hello world"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(),
+                    org.mockito.ArgumentMatchers.eq("0.25,0.125,0.125,0.125,0.125,0.25"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("20;5.0;5.0"),
                     org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
         } finally {
             server.stop();
@@ -182,11 +215,10 @@ class TcpTypedServersTest {
     void characterStreamSupportsMultipleInputAndOutputLines() throws Exception {
         var judge = mock(NetworkJudge.class);
         when(judge.begin("B21DCCN001", "Inpt0001", ProtocolType.TCP_CHARACTER))
-                .thenReturn(challenge(ProtocolType.TCP_CHARACTER, TcpCharacterServer.INPUT_LINES_PREFIX
-                        + "network" + TcpCharacterServer.LINE_SEPARATOR + "work"));
+                .thenReturn(challenge(ProtocolType.TCP_CHARACTER, "network;work", "JNP-916"));
         when(judge.begin("B21DCCN001", "Outp0001", ProtocolType.TCP_CHARACTER))
                 .thenReturn(challenge(ProtocolType.TCP_CHARACTER,
-                        TcpCharacterServer.TWO_ANSWER_LINES_PREFIX + "lap trinh mang may tinh"));
+                        "lap trinh mang may tinh", "JNP-989"));
 
         var server = new TcpCharacterServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
         server.start();
@@ -220,6 +252,10 @@ class TcpTypedServersTest {
 
     private static NetworkChallenge challenge(ProtocolType protocol, String payload) {
         return new NetworkChallenge(UUID.randomUUID(), null, payload, protocol);
+    }
+
+    private static NetworkChallenge challenge(ProtocolType protocol, String payload, String alias) {
+        return new NetworkChallenge(UUID.randomUUID(), null, payload, protocol, alias);
     }
 
     private static DataSocket dataSocket(int port, String qCode) throws Exception {

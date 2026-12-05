@@ -67,7 +67,7 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
         return jdbcTemplate.query(
                 """
                 SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
-                       q.protocol_type
+                       q.protocol_type, q.alias
                 FROM attempt a
                 JOIN app_user u ON u.id = a.user_id
                 JOIN question_version qv ON qv.id = a.question_version_id
@@ -89,7 +89,8 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                                 resultSet.getObject("id", UUID.class),
                                 resultSet.getString("transport_request_id"),
                                 resultSet.getString("payload"),
-                                ProtocolType.valueOf(resultSet.getString("protocol_type"))))
+                                ProtocolType.valueOf(resultSet.getString("protocol_type")),
+                                resultSet.getString("alias")))
                         : Optional.empty()
         );
     }
@@ -102,7 +103,7 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
         return jdbcTemplate.query(
                 """
                 SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
-                       q.protocol_type
+                       q.protocol_type, q.alias
                 FROM attempt a
                 JOIN app_user u ON u.id = a.user_id
                 JOIN question_version qv ON qv.id = a.question_version_id
@@ -120,7 +121,8 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                         resultSet.getObject("id", UUID.class),
                         resultSet.getString("transport_request_id"),
                         resultSet.getString("payload"),
-                        ProtocolType.valueOf(resultSet.getString("protocol_type")))) : Optional.empty()
+                        ProtocolType.valueOf(resultSet.getString("protocol_type")),
+                        resultSet.getString("alias"))) : Optional.empty()
         );
     }
 
@@ -131,7 +133,7 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
         return jdbcTemplate.query(
                 """
                 SELECT a.id, a.transport_request_id, a.input_json ->> 'payload' AS payload,
-                       q.protocol_type
+                       q.protocol_type, q.alias
                 FROM attempt a
                 JOIN question_version qv ON qv.id = a.question_version_id
                 JOIN question q ON q.id = qv.question_id
@@ -143,7 +145,8 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                 Map.of("requestId", requestId, "protocolType", protocolType.name(), "now", utc(now)),
                 resultSet -> resultSet.next() ? Optional.of(new ReusableNetworkChallenge(
                         resultSet.getObject("id", UUID.class), resultSet.getString("transport_request_id"),
-                        resultSet.getString("payload"), ProtocolType.valueOf(resultSet.getString("protocol_type"))))
+                        resultSet.getString("payload"), ProtocolType.valueOf(resultSet.getString("protocol_type")),
+                        resultSet.getString("alias")))
                         : Optional.empty()
         );
     }
@@ -219,6 +222,8 @@ public class JdbcNetworkAttemptRepository implements NetworkAttemptRepository {
                    AND u.student_code = :studentCode
                    AND a.runtime_qcode_hash = :qCodeHash
                    AND q.protocol_type IN (:protocolTypes)
+                ORDER BY a.started_at DESC
+                LIMIT 1
                 """,
                 Map.of("studentCode", studentCode, "qCodeHash", qCodeHash,
                         "protocolTypes", protocolTypes.stream().map(Enum::name).toList())

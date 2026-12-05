@@ -20,9 +20,9 @@ import vn.edu.ptit.npoj.transport.common.TransportProtocolException;
 
 @Component
 public class TcpCharacterServer extends AbstractManagedTcpServer {
-    public static final String INPUT_LINES_PREFIX = "INPUT_LINES:";
-    public static final String TWO_ANSWER_LINES_PREFIX = "TWO_ANSWER_LINES:";
-    public static final String LINE_SEPARATOR = "\u001f";
+    private static final String LEGACY_INPUT_LINES_PREFIX = "INPUT_LINES:";
+    private static final String LEGACY_TWO_ANSWER_LINES_PREFIX = "TWO_ANSWER_LINES:";
+    private static final String LEGACY_LINE_SEPARATOR = "\u001f";
 
     private final NetworkJudge judge;
 
@@ -50,11 +50,25 @@ public class TcpCharacterServer extends AbstractManagedTcpServer {
             );
             attemptId = challenge.attemptId();
             String payload = challenge.payload();
-            boolean twoAnswerLines = payload.startsWith(TWO_ANSWER_LINES_PREFIX);
-            if (twoAnswerLines) payload = payload.substring(TWO_ANSWER_LINES_PREFIX.length());
-            if (payload.startsWith(INPUT_LINES_PREFIX)) {
-                payload = payload.substring(INPUT_LINES_PREFIX.length());
-                for (String line : payload.split(LINE_SEPARATOR, -1)) {
+            boolean twoAnswerLines = "JNP-989".equals(challenge.alias())
+                    || payload.startsWith(LEGACY_TWO_ANSWER_LINES_PREFIX);
+            if (payload.startsWith(LEGACY_TWO_ANSWER_LINES_PREFIX)) {
+                payload = payload.substring(LEGACY_TWO_ANSWER_LINES_PREFIX.length());
+            }
+            boolean twoInputLines = "JNP-916".equals(challenge.alias())
+                    || payload.startsWith(LEGACY_INPUT_LINES_PREFIX);
+            if (twoInputLines) {
+                String separator = ";";
+                if (payload.startsWith(LEGACY_INPUT_LINES_PREFIX)) {
+                    payload = payload.substring(LEGACY_INPUT_LINES_PREFIX.length());
+                    separator = LEGACY_LINE_SEPARATOR;
+                }
+                String[] lines = payload.split(java.util.regex.Pattern.quote(separator), 2);
+                if (lines.length != 2) {
+                    throw new TransportProtocolException(
+                            "TCP_CHARACTER_CHALLENGE_INVALID", "Two input lines are required");
+                }
+                for (String line : lines) {
                     writer.write(line);
                     writer.newLine();
                 }

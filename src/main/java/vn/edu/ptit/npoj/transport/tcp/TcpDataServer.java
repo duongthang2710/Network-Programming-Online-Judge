@@ -43,28 +43,31 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                     handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_DATA
             );
             attemptId = challenge.attemptId();
-            if (challenge.payload().startsWith(LEGACY_PAIR_PREFIX)) {
-                int[] values = integerValues(challenge.payload().substring(LEGACY_PAIR_PREFIX.length()));
+            String payload = challenge.payload();
+            String alias = challenge.alias();
+            if ("JNP-800".equals(alias) || payload.startsWith(LEGACY_PAIR_PREFIX)) {
+                payload = removePrefix(payload, LEGACY_PAIR_PREFIX);
+                int[] values = integerValues(payload);
                 if (values.length != 2) throw new IllegalStateException("Legacy pair requires two integers");
                 output.writeInt(values[0]);
                 output.writeInt(values[1]);
-            } else if (challenge.payload().startsWith(LEGACY_CAESAR_PREFIX)) {
-                String value = challenge.payload().substring(LEGACY_CAESAR_PREFIX.length());
-                int separator = value.lastIndexOf(';');
+            } else if ("JNP-914".equals(alias) || payload.startsWith(LEGACY_CAESAR_PREFIX)) {
+                payload = removePrefix(payload, LEGACY_CAESAR_PREFIX);
+                int separator = payload.lastIndexOf(';');
                 if (separator < 0) throw new IllegalStateException("Legacy Caesar payload is invalid");
-                output.writeUTF(value.substring(0, separator));
-                output.writeInt(Integer.parseInt(value.substring(separator + 1)));
-            } else if (challenge.payload().startsWith(LEGACY_SINGLE_INT_PREFIX)) {
-                output.writeInt(Integer.parseInt(
-                        challenge.payload().substring(LEGACY_SINGLE_INT_PREFIX.length())));
-            } else if (challenge.payload().startsWith(LEGACY_BLOCK_PREFIX)) {
-                String value = challenge.payload().substring(LEGACY_BLOCK_PREFIX.length());
-                int separator = value.indexOf(';');
+                output.writeUTF(payload.substring(0, separator));
+                output.writeInt(Integer.parseInt(payload.substring(separator + 1)));
+            } else if ("JNP-995".equals(alias) || "JNP-996".equals(alias)
+                    || payload.startsWith(LEGACY_SINGLE_INT_PREFIX)) {
+                output.writeInt(Integer.parseInt(removePrefix(payload, LEGACY_SINGLE_INT_PREFIX)));
+            } else if ("JNP-1446".equals(alias) || payload.startsWith(LEGACY_BLOCK_PREFIX)) {
+                payload = removePrefix(payload, LEGACY_BLOCK_PREFIX);
+                int separator = payload.indexOf(';');
                 if (separator < 0) throw new IllegalStateException("Legacy block payload is invalid");
-                output.writeInt(Integer.parseInt(value.substring(0, separator)));
-                output.writeUTF(value.substring(separator + 1));
-            } else if (challenge.payload().startsWith(RECORD_PAYLOAD_PREFIX)) {
-                String records = challenge.payload().substring(RECORD_PAYLOAD_PREFIX.length());
+                output.writeInt(Integer.parseInt(payload.substring(0, separator)));
+                output.writeUTF(payload.substring(separator + 1));
+            } else if (payload.startsWith(RECORD_PAYLOAD_PREFIX)) {
+                String records = payload.substring(RECORD_PAYLOAD_PREFIX.length());
                 String[] rows = records.isEmpty() ? new String[0] : records.split("\\|", -1);
                 output.writeInt(rows.length);
                 for (String row : rows) {
@@ -74,21 +77,33 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                     output.writeDouble(Double.parseDouble(fields[1]));
                     output.writeInt(Integer.parseInt(fields[2]));
                 }
-            } else if (challenge.payload().startsWith(DOUBLE_PAYLOAD_PREFIX)) {
-                double[] values = Arrays.stream(challenge.payload()
+            } else if (payload.startsWith(DOUBLE_PAYLOAD_PREFIX)) {
+                double[] values = Arrays.stream(payload
                                 .substring(DOUBLE_PAYLOAD_PREFIX.length()).split(","))
                         .mapToDouble(Double::parseDouble)
                         .toArray();
                 output.writeInt(values.length);
                 for (double value : values) output.writeDouble(value);
             } else {
-                int[] values = integerValues(challenge.payload());
+                int[] values = integerValues(payload);
                 output.writeInt(values.length);
                 for (int value : values) output.writeInt(value);
             }
             output.flush();
 
-            String answer = limited(input.readUTF());
+            String answer;
+            if ("JNP-981".equals(alias)) {
+                StringBuilder values = new StringBuilder();
+                for (int index = 0; index < 6; index++) {
+                    if (index > 0) values.append(',');
+                    values.append(input.readFloat());
+                }
+                answer = values.toString();
+            } else if ("JNP-988".equals(alias)) {
+                answer = input.readInt() + ";" + input.readFloat() + ";" + input.readFloat();
+            } else {
+                answer = limited(input.readUTF());
+            }
             judge.submitTcp(attemptId, answer, ProtocolType.TCP_DATA);
         } catch (SocketTimeoutException exception) {
             fail(attemptId, Verdict.TIMEOUT, "TCP_DATA_TIMEOUT");
@@ -114,6 +129,10 @@ public class TcpDataServer extends AbstractManagedTcpServer {
 
     private static int[] integerValues(String csv) {
         return Arrays.stream(csv.split(",")).mapToInt(Integer::parseInt).toArray();
+    }
+
+    private static String removePrefix(String value, String prefix) {
+        return value.startsWith(prefix) ? value.substring(prefix.length()) : value;
     }
 
     private void fail(UUID attemptId, Verdict verdict, String code) {

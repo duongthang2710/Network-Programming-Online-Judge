@@ -67,27 +67,9 @@ public class NetworkJudgeService implements NetworkJudge {
         if (protocolTypes == null || protocolTypes.isEmpty()) {
             throw failure("PROTOCOL_REQUIRED", "At least one protocol is required");
         }
-        String normalizedStudentCode = studentCode == null
-                ? ""
-                : studentCode.trim().toUpperCase(Locale.ROOT);
-        String normalizedQCode = qCode == null ? "" : qCode.trim();
-        String qCodeHash = qCodeHasher.hash(normalizedQCode);
-        var reusable = protocolTypes.size() == 1
-                ? networkRepository.findReusableChallenge(
-                        normalizedStudentCode, qCodeHash,
-                        protocolTypes.iterator().next(), clock.instant())
-                : networkRepository.findReusableChallengeAny(
-                        normalizedStudentCode, qCodeHash, protocolTypes, clock.instant());
-        if (reusable.isPresent()) {
-            var existing = reusable.orElseThrow();
-            metrics.challenge(existing.protocolType(), true);
-            return new NetworkChallenge(
-                    existing.attemptId(),
-                    existing.requestId(),
-                    existing.payload(),
-                    existing.protocolType()
-            );
-        }
+        // A runtime qCode identifies the exercise, not a fixed test case. Each new
+        // handshake claims a fresh attempt (and therefore a fresh seed), matching
+        // the DBPTIT behaviour where rerunning the client yields different input.
         var attempt = claimService.claim(studentCode, qCode);
         var question = networkRepository.findQuestion(attempt.questionVersionId())
                 .orElseThrow(() -> failure("QUESTION_RUNTIME_NOT_FOUND", "Question version is unavailable"));
@@ -110,7 +92,7 @@ public class NetworkJudgeService implements NetworkJudge {
         );
         metrics.challenge(protocolType, false);
         return new NetworkChallenge(
-                attempt.id(), requestId, generated.payload(), protocolType
+                attempt.id(), requestId, generated.payload(), protocolType, question.alias()
         );
     }
 

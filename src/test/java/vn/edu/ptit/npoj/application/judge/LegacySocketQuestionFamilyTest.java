@@ -3,11 +3,10 @@ package vn.edu.ptit.npoj.application.judge;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
-import vn.edu.ptit.npoj.transport.tcp.TcpCharacterServer;
-import vn.edu.ptit.npoj.transport.tcp.TcpDataServer;
 
 class LegacySocketQuestionFamilyTest {
     private final LegacySocketQuestionFamily family = new LegacySocketQuestionFamily();
@@ -42,17 +41,19 @@ class LegacySocketQuestionFamilyTest {
                 .orElseThrow();
         var challenge = handler.generate(1L);
 
-        assertThat(challenge.payload())
-                .isEqualTo("ptit.edu, example.com, fit.edu, portal.vn");
-        assertThat(challenge.expectedAnswer()).isEqualTo("ptit.edu, fit.edu");
-        assertThat(handler.judge(challenge.expectedAnswer(), "ptit.edu,fit.edu").name())
+        assertThat(challenge.payload()).contains(", ");
+        String expected = java.util.Arrays.stream(challenge.payload().split(", "))
+                .filter(value -> value.endsWith(".edu"))
+                .collect(Collectors.joining(", "));
+        assertThat(challenge.expectedAnswer()).isEqualTo(expected);
+        assertThat(handler.judge(challenge.expectedAnswer(), expected.replace(", ", ",")).name())
                 .isEqualTo("WRONG_ANSWER");
     }
 
     @Test
     void correctedLegacyAnswersAndNioFramesMatchPublishedContracts() {
-        assertThat(challenge("JNP-803").expectedAnswer()).isEqualTo("r:6,9,12,");
-        assertThat(challenge("JNP-1448").expectedAnswer()).isEqualTo("ko2b re2pek");
+        assertThat(challenge("JNP-803").expectedAnswer()).matches("[a-z]:([1-9]\\d*,)+");
+        assertThat(challenge("JNP-1448").expectedAnswer()).doesNotContain("1");
         assertThat(challenge("JNP-1450").expectedAnswer()).contains(",").doesNotContain(";");
 
         assertThat(challenge("JNP-1451").payload().split(Q1561Handler.FRAME_SEPARATOR, -1))
@@ -64,7 +65,7 @@ class LegacySocketQuestionFamilyTest {
         assertThat(challenge("JNP-1453").payload().split(Q1561Handler.FRAME_SEPARATOR, -1))
                 .hasSize(3);
         assertThat(challenge("JNP-1453").payload().replace(Q1561Handler.FRAME_SEPARATOR, ""))
-                .isEqualTo("ip=10.0.0.8;method=GET;path=/api/judge;status=200");
+                .contains("ip=10.0.", ";method=GET;path=/api/", ";status=");
 
         String[] bigNumbers = challenge("JNP-1450").payload().split(";", -1);
         assertThat(bigNumbers[0]).hasSizeBetween(25, 50).matches("\\d+");
@@ -73,20 +74,46 @@ class LegacySocketQuestionFamilyTest {
 
     @Test
     void legacyTypedStreamsCarryTheTypesAndOrderStatedByTheQuestions() {
-        assertThat(challenge("JNP-800").payload())
-                .isEqualTo(TcpDataServer.LEGACY_PAIR_PREFIX + "7,9");
-        assertThat(challenge("JNP-914").payload())
-                .isEqualTo(TcpDataServer.LEGACY_CAESAR_PREFIX + "khoor zruog;3");
-        assertThat(challenge("JNP-916").payload())
-                .isEqualTo(TcpCharacterServer.INPUT_LINES_PREFIX + "network"
-                        + TcpCharacterServer.LINE_SEPARATOR + "work");
+        assertThat(challenge("JNP-800").payload()).matches("\\d+,\\d+")
+                .doesNotContain("LEGACY_");
+        assertThat(challenge("JNP-914").payload()).matches("[a-z ]+;\\d+")
+                .doesNotContain("LEGACY_");
+        assertThat(challenge("JNP-916").payload()).contains(";")
+                .doesNotContain("INPUT_LINES:", "\u001f");
         assertThat(challenge("JNP-989").payload())
-                .isEqualTo(TcpCharacterServer.TWO_ANSWER_LINES_PREFIX
-                        + "lap trinh mang may tinh");
-        assertThat(challenge("JNP-995").payload())
-                .isEqualTo(TcpDataServer.LEGACY_SINGLE_INT_PREFIX + "42");
-        assertThat(challenge("JNP-1446").payload())
-                .isEqualTo(TcpDataServer.LEGACY_BLOCK_PREFIX + "3;1,2,3,4,5,6,7,8");
+                .doesNotContain("TWO_ANSWER_LINES:", "\u001f").contains(" ");
+        assertThat(challenge("JNP-995").payload()).matches("\\d+")
+                .doesNotContain("LEGACY_");
+        assertThat(challenge("JNP-1446").payload()).matches("\\d+;-?\\d+(,-?\\d+)+")
+                .doesNotContain("LEGACY_");
+    }
+
+    @Test
+    void everyLegacySocketQuestionVariesAcrossAttemptSeeds() {
+        for (var handler : family.handlers()) {
+            long variants = IntStream.range(1, 9)
+                    .mapToObj(handler::generate)
+                    .map(challenge -> challenge.payload() + "\u0000" + challenge.expectedAnswer())
+                    .distinct().count();
+            assertThat(variants).as(handler.alias()).isGreaterThan(1);
+        }
+    }
+
+    @Test
+    void jnp916VariesBySeedAndDerivesItsAnswerFromTheTwoPublicStrings() {
+        var handler = family.handlers().stream()
+                .filter(candidate -> candidate.alias().equals("JNP-916"))
+                .findFirst().orElseThrow();
+        var first = handler.generate(101L);
+        var second = handler.generate(202L);
+
+        assertThat(first.payload()).isNotEqualTo(second.payload());
+        String[] values = first.payload().split(";", -1);
+        assertThat(values).hasSize(2);
+        String expected = values[0].chars().filter(value -> values[1].indexOf(value) < 0)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString();
+        assertThat(first.expectedAnswer()).isEqualTo(expected);
     }
 
     private vn.edu.ptit.npoj.domain.judge.GeneratedChallenge challenge(String alias) {

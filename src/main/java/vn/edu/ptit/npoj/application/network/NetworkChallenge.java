@@ -8,6 +8,12 @@ public record NetworkChallenge(
         UUID attemptId,
         String requestId,
         String payload,
-        ProtocolType protocolType
+        ProtocolType protocolType,
+        String alias
 ) {
+    public NetworkChallenge(
+            UUID attemptId, String requestId, String payload, ProtocolType protocolType
+    ) {
+        this(attemptId, requestId, payload, protocolType, null);
+    }
 }

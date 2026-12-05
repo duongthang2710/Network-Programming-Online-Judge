@@ -28,7 +28,6 @@ import vn.edu.ptit.npoj.domain.attempt.AttemptState;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptRepository;
 import vn.edu.ptit.npoj.domain.attempt.NetworkAttemptSnapshot;
 import vn.edu.ptit.npoj.domain.attempt.QuestionRuntimeDescriptor;
-import vn.edu.ptit.npoj.domain.attempt.ReusableNetworkChallenge;
 import vn.edu.ptit.npoj.domain.attempt.Verdict;
 import vn.edu.ptit.npoj.observability.JudgeMetrics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -108,41 +107,48 @@ class NetworkJudgeServiceTest {
     }
 
     @Test
-    void returnsSameUdpChallengeForDuplicatePhaseOneDatagram() {
+    void startsAFreshChallengeForEveryNewHandshake() {
         var claimService = mock(AttemptClaimService.class);
         var network = mock(NetworkAttemptRepository.class);
         var hasher = new RuntimeQCodeHasher();
-        var attemptId = UUID.randomUUID();
-        when(network.findReusableChallenge(
-                "B21DCCN001",
-                hasher.hash("Ab3dE7xY"),
-                ProtocolType.UDP_DATA,
-                NOW
-        )).thenReturn(Optional.of(new ReusableNetworkChallenge(
-                attemptId,
-                "NjMPqAdf",
-                "1,2,3",
-                ProtocolType.UDP_DATA
-        )));
+        var firstId = UUID.randomUUID();
+        var secondId = UUID.randomUUID();
+        var questionVersionId = UUID.randomUUID();
+        var firstAttempt = new Attempt(firstId, UUID.randomUUID(), questionVersionId, "hash",
+                AttemptState.CLIENT_IDENTIFIED, null, 1L, NOW, NOW,
+                NOW.plusSeconds(600), null, 1);
+        var secondAttempt = new Attempt(secondId, UUID.randomUUID(), questionVersionId, "hash",
+                AttemptState.CLIENT_IDENTIFIED, null, 2L, NOW, NOW,
+                NOW.plusSeconds(600), null, 1);
+        when(claimService.claim("b21dccn001", "Ab3dE7xY"))
+                .thenReturn(firstAttempt, secondAttempt);
+        when(network.findQuestion(questionVersionId)).thenReturn(Optional.of(
+                new QuestionRuntimeDescriptor(questionVersionId, "Q1612", ProtocolType.UDP_DATA)));
+        when(network.storeChallenge(any(), eq(1), any(), any(), eq(NOW))).thenReturn(true);
+        var requestIds = mock(RequestIdGenerator.class);
+        when(requestIds.generate()).thenReturn("FirstReq", "SecondRq");
         var service = new NetworkJudgeService(
                 claimService,
                 mock(AttemptRepository.class),
                 network,
                 new QuestionHandlerRegistry(List.of(new Q1612Handler())),
-                mock(RequestIdGenerator.class),
+                requestIds,
                 hasher,
                 Clock.fixed(NOW, ZoneOffset.UTC),
                 new JudgeMetrics(new SimpleMeterRegistry())
         );
 
-        var challenge = service.begin(
+        var first = service.begin(
+                "b21dccn001", "Ab3dE7xY", ProtocolType.UDP_DATA
+        );
+        var second = service.begin(
                 "b21dccn001", "Ab3dE7xY", ProtocolType.UDP_DATA
         );
 
-        assertThat(challenge).isEqualTo(new NetworkChallenge(
-                attemptId, "NjMPqAdf", "1,2,3", ProtocolType.UDP_DATA
-        ));
-        verify(claimService, org.mockito.Mockito.never()).claim(any(), any());
+        assertThat(first.attemptId()).isEqualTo(firstId);
+        assertThat(second.attemptId()).isEqualTo(secondId);
+        assertThat(first.requestId()).isNotEqualTo(second.requestId());
+        assertThat(first.payload()).isNotEqualTo(second.payload());
     }
 
     @Test

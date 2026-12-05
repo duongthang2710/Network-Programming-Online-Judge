@@ -2,6 +2,9 @@ package vn.edu.ptit.npoj.application.judge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
+import java.util.stream.IntStream;
+
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 import vn.edu.ptit.npoj.transport.common.ObjectPayloads;
@@ -31,11 +34,20 @@ class LegacyObjectQuestionFamilyTest {
 
     @Test
     void correctedProductDiscountAndEmployeeNormalizationMatchStatements() {
-        assertThat(challenge("JNP-983").expectedAnswer()).endsWith("|10");
+        var product = challenge("JNP-983");
+        String[] productInput = product.payload().split("\\|");
+        int expectedDiscount = productInput[2].substring(0, productInput[2].indexOf('.')).chars()
+                .map(value -> value - '0').sum();
+        assertThat(product.expectedAnswer()).endsWith("|" + expectedDiscount);
 
         var employee = challenge("JNP-1001");
-        assertThat(employee.payload()).endsWith("|12000.00|2020-10-15");
-        assertThat(employee.expectedAnswer()).endsWith("|12480.00|15/10/2020");
+        String[] input = employee.payload().split("\\|");
+        String[] answer = employee.expectedAnswer().split("\\|");
+        int yearDigitSum = input[3].substring(0, 4).chars().map(value -> value - '0').sum();
+        double expectedSalary = Double.parseDouble(input[2]) * (1 + yearDigitSum / 100.0);
+        assertThat(Double.parseDouble(answer[2])).isCloseTo(expectedSalary,
+                org.assertj.core.data.Offset.offset(0.01));
+        assertThat(answer[3]).matches("\\d{2}/\\d{2}/\\d{4}");
     }
 
     @Test
@@ -71,10 +83,34 @@ class LegacyObjectQuestionFamilyTest {
         assertThat(RmiObjectPayloadsTestSupport.decode(challenge("JNP-1347").payload()))
                 .isInstanceOf(RMI.Ticket.class);
 
-        assertThat(challenge("JNP-1002").expectedAnswer()).endsWith("|10");
-        assertThat(challenge("JNP-1341").expectedAnswer()).endsWith("|1210.00");
-        assertThat(challenge("JNP-1343").expectedAnswer()).endsWith("|Mn8474");
-        assertThat(challenge("JNP-1347").expectedAnswer()).endsWith("|CT061593");
+        for (String alias : new String[] {"JNP-1002", "JNP-1341", "JNP-1343", "JNP-1347"}) {
+            var generated = challenge(alias);
+            assertThat(generated.expectedAnswer()).doesNotEndWith("|");
+            assertThat(family.handlers().stream().filter(handler -> handler.alias().equals(alias))
+                    .findFirst().orElseThrow().judge(generated.expectedAnswer(), generated.expectedAnswer()).name())
+                    .isEqualTo("ACCEPTED");
+        }
+    }
+
+    @Test
+    void everyLegacyObjectQuestionVariesAcrossAttemptSeeds() {
+        for (var handler : family.handlers()) {
+            long variants = IntStream.range(1, 9).mapToObj(handler::generate)
+                    .map(challenge -> challenge.payload() + "\u0000" + challenge.expectedAnswer())
+                    .distinct().count();
+            assertThat(variants).as(handler.alias()).isGreaterThan(1);
+        }
+    }
+
+    @Test
+    void webServiceProductUsesTheSameDecimalCanonicalizationAsTheSoapAdapter() {
+        var generated = challenge("JNP-1431");
+        String[] input = generated.payload().substring("PRODUCT_Y:".length()).split("\\|");
+        String[] answer = generated.expectedAnswer().split("\\|");
+        double result = Double.parseDouble(input[1]) * (1 + Double.parseDouble(input[2]) / 100.0)
+                * (1 - Double.parseDouble(input[3]) / 100.0);
+        assertThat(answer).containsExactly(input[0], input[1], input[2], input[3],
+                BigDecimal.valueOf(result).stripTrailingZeros().toPlainString());
     }
 
     private vn.edu.ptit.npoj.domain.judge.GeneratedChallenge challenge(String alias) {
