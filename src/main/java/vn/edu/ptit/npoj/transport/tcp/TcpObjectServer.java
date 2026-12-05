@@ -8,6 +8,9 @@ import java.util.UUID;
 
 import TCP.Product;
 import TCP.Student;
+import TCP.Address;
+import TCP.Customer;
+import TCP.Laptop;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.config.NetworkProperties;
@@ -32,7 +35,7 @@ public class TcpObjectServer extends AbstractManagedTcpServer {
             var output = new ObjectOutputStream(socket.getOutputStream());
             output.flush();
             var input = SafeObjectStreams.input(socket.getInputStream(), properties().maxInboundBytes(),
-                    String.class, Product.class, Student.class);
+                    String.class, Product.class, Student.class, Laptop.class, Customer.class, Address.class);
             Object handshakeValue = input.readObject();
             if (!(handshakeValue instanceof String raw)) throw new InvalidClassException("Handshake must be String");
             var handshake = HandshakeParser.parseTcp(raw);
@@ -41,7 +44,9 @@ public class TcpObjectServer extends AbstractManagedTcpServer {
             output.writeObject(ObjectPayloads.tcpObject(challenge.payload()));
             output.flush();
             Object answer = input.readObject();
-            if (!(answer instanceof Product) && !(answer instanceof Student)) {
+            if (!(answer instanceof Product) && !(answer instanceof Student)
+                    && !(answer instanceof Laptop) && !(answer instanceof Customer)
+                    && !(answer instanceof Address)) {
                 throw new InvalidClassException("Answer must be a supported TCP object");
             }
             judge.submitTcp(attemptId, ObjectPayloads.canonicalTcp((java.io.Serializable) answer),

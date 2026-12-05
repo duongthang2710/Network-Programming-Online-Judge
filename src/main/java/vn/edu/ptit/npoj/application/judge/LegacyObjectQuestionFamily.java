@@ -40,21 +40,32 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
 
     private static LongFunction<GeneratedChallenge> generator(String alias) {
         return ignored -> switch (alias) {
-            case "JNP-917" -> tcpStudent(917, "lap-top-2015", 3.45f, "B+");
-            case "JNP-918" -> tcpStudent(918, "customer-user", 3.10f, "B");
-            case "JNP-983" -> tcpProduct(983, "Network Laptop", 1234.50, 15);
-            case "JNP-1449" -> tcpStudent(1449, "address-hn-10000", 4.0f, "A");
-            case "JNP-937" -> udpEmployee("P937", "Network Product", 9370, "2026-01-01");
-            case "JNP-1000" -> udpProduct("B1000", "Network Programming", 1000, 0, 10, 900);
-            case "JNP-1001" -> udpEmployee("E1001", "Nguyen Van An", 12000, "2020-10-15");
-            case "JNP-1002" -> rmiOrder("P1002", 1002, 0, 12, 881.76, "READY");
-            case "JNP-1341" -> rmiOrder("E1341", 1341, 0, 15, 1542.15, "READY");
-            case "JNP-1342" -> rmiTicket("B1342", "MEDIUM", 1342, false, "JA1317345");
-            case "JNP-1343" -> rmiTicket("B1343", "LOW", 1343, false, "Jn2457");
-            case "JNP-1344" -> rmiTicket("S1344", "LOW", 1344, false, "B22TUAN_NV");
-            case "JNP-1345" -> rmiTicket("V1345", "HIGH", 1345, false, "LCN1205");
-            case "JNP-1346" -> rmiTicket("O1346", "HIGH", 1346, false, "EX4560510");
-            case "JNP-1347" -> rmiTicket("T1347", "CRITICAL", 1347, false, "CT061593");
+            case "JNP-917" -> laptop();
+            case "JNP-918" -> customer();
+            case "JNP-983" -> tcpProduct(983, "Network Laptop", 1234.50, 10);
+            case "JNP-1449" -> address();
+            case "JNP-937" -> legacyUdpProduct();
+            case "JNP-1000" -> book();
+            case "JNP-1001" -> normalizedUdpEmployee(
+                    "E1001", "Nguyen Van An", 12000, "2020-10-15");
+            case "JNP-1002" -> challenge("PRODUCT_X:P1002|SKU1002|SALE2026|0",
+                    "P1002|SKU1002|SALE2026|10");
+            case "JNP-1341" -> challenge("EMPLOYEE:E1341|Nguyen Van An|1000.00|12|0.00",
+                    "E1341|Nguyen Van An|1000.00|12|1210.00");
+            case "JNP-1342" -> challenge(
+                    "BOOK:B1342|Pride and Prejudice|Jane Austen|1813|345|",
+                    "B1342|Pride and Prejudice|Jane Austen|1813|345|JA1317345");
+            case "JNP-1343" -> challenge(
+                    "BOOK_X:B1343|Adventures of Tom Sawyer|Mark Twain|1884|Fiction|",
+                    "B1343|Adventures of Tom Sawyer|Mark Twain|1884|Fiction|Mn8474");
+            case "JNP-1344" -> challenge("RMI_STUDENT:S1344|nGUYEN vAN tUAN|2022|",
+                    "S1344|Nguyen Van Tuan|2022|B22TUAN_NV");
+            case "JNP-1345" -> challenge("EVENT:V1345|Charity Run|2024-05-12|1200|",
+                    "V1345|Charity Run|2024-05-12|1200|LCN1205");
+            case "JNP-1346" -> challenge("RMI_ORDER:O1346|C123456|2023-10-05|Express|",
+                    "O1346|C123456|2023-10-05|Express|EX4560510");
+            case "JNP-1347" -> challenge("RMI_TICKET:T1347|Charity Concert|15/06/2024|",
+                    "T1347|Charity Concert|15/06/2024|CT061593");
             case "JNP-1431" -> wsProduct("Laptop", 100, 10, 5, 104.5);
             case "JNP-1432" -> wsProduct("Employee working days", 7, 0, 0, 5);
             case "JNP-1433" -> wsCustomers("E01|8|7000", "E01|8|7000");
@@ -75,6 +86,52 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
         return challenge(ObjectPayloads.STUDENT + common, common + letter);
     }
 
+    private static GeneratedChallenge laptop() {
+        String common = "917|" + PhaseFourValues.encode("L917") + "|";
+        return challenge(ObjectPayloads.LAPTOP + common + PhaseFourValues.encode("T520 thinkpad lenovo")
+                        + "|1899",
+                common + PhaseFourValues.encode("lenovo thinkpad T520") + "|9981");
+    }
+
+    private static GeneratedChallenge customer() {
+        String common = "918|" + PhaseFourValues.encode("C918") + "|";
+        return challenge(ObjectPayloads.CUSTOMER + common
+                        + PhaseFourValues.encode("nguyen van hai duong") + "|"
+                        + PhaseFourValues.encode("10-11-2012") + "|" + PhaseFourValues.encode(""),
+                common + PhaseFourValues.encode("DUONG, Nguyen Van Hai") + "|"
+                        + PhaseFourValues.encode("11/10/2012") + "|"
+                        + PhaseFourValues.encode("nvhduong"));
+    }
+
+    private static GeneratedChallenge address() {
+        String common = "1449|" + PhaseFourValues.encode("A1449") + "|";
+        return challenge(ObjectPayloads.ADDRESS + common
+                        + PhaseFourValues.encode("125 NGUYEN van cu#48   tran THI MINH") + "|"
+                        + PhaseFourValues.encode("Ha Noi") + "|" + PhaseFourValues.encode("0931?-5"),
+                common + PhaseFourValues.encode("125 Nguyen Van Cu48 Tran Thi Minh") + "|"
+                        + PhaseFourValues.encode("Ha Noi") + "|" + PhaseFourValues.encode("0931-5"));
+    }
+
+    private static GeneratedChallenge legacyUdpProduct() {
+        String common = "P937|" + PhaseFourValues.encode("U937") + "|";
+        return challenge(ObjectPayloads.UDP_PRODUCT + common
+                        + PhaseFourValues.encode("T520 thinkpad lenovo") + "|1899",
+                common + PhaseFourValues.encode("lenovo thinkpad T520") + "|9981");
+    }
+
+    private static GeneratedChallenge book() {
+        String common = "B1000|";
+        return challenge(ObjectPayloads.BOOK + common
+                        + PhaseFourValues.encode("network programming fundamentals") + "|"
+                        + PhaseFourValues.encode("nguyen van an") + "|"
+                        + PhaseFourValues.encode("9783161484100") + "|"
+                        + PhaseFourValues.encode("2025-11-07"),
+                common + PhaseFourValues.encode("Network Programming Fundamentals") + "|"
+                        + PhaseFourValues.encode("AN, Nguyen Van") + "|"
+                        + PhaseFourValues.encode("978-3-16-148410-0") + "|"
+                        + PhaseFourValues.encode("11/2025"));
+    }
+
     private static GeneratedChallenge tcpProduct(int id, String name, double price, int discount) {
         String common = id + "|" + PhaseFourValues.encode(name) + "|"
                 + ModernSocketAlgorithms.decimal(price) + "|";
@@ -87,6 +144,14 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
         return challenge(common + date, common + date);
     }
 
+    private static GeneratedChallenge normalizedUdpEmployee(
+            String id, String name, double salary, String date
+    ) {
+        String payload = id + "|" + PhaseFourValues.encode(name) + "|"
+                + ModernSocketAlgorithms.decimal(salary) + "|" + date;
+        return challenge(payload, ModernSocketAlgorithms.normalizeEmployee(id, name, salary, date));
+    }
+
     private static GeneratedChallenge udpProduct(
             String id, String name, double base, double tax, double discount, double result
     ) {
@@ -95,23 +160,6 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
                 + "|" + ModernSocketAlgorithms.decimal(discount) + "|";
         return challenge(ObjectPayloads.PRICED_PRODUCT + common + "0.00",
                 common + ModernSocketAlgorithms.decimal(result));
-    }
-
-    private static GeneratedChallenge rmiTicket(
-            String id, String priority, int hours, boolean breached, String action
-    ) {
-        String common = id + "|" + priority + "|" + hours + "|";
-        return challenge("TICKET_SLA:" + common + "false|", common + breached + "|" + action);
-    }
-
-    private static GeneratedChallenge rmiOrder(
-            String id, double subtotal, double shipping, double discount, double total, String status
-    ) {
-        String common = id + "|" + ModernSocketAlgorithms.decimal(subtotal) + "|"
-                + ModernSocketAlgorithms.decimal(shipping) + "|"
-                + ModernSocketAlgorithms.decimal(discount) + "|";
-        return challenge("ORDER_TOTAL:" + common + "0.00|PENDING",
-                common + ModernSocketAlgorithms.decimal(total) + "|" + status);
     }
 
     private static GeneratedChallenge wsProduct(

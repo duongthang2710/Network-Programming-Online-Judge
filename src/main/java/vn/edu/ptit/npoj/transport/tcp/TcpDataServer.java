@@ -19,6 +19,10 @@ import vn.edu.ptit.npoj.transport.common.TransportProtocolException;
 public class TcpDataServer extends AbstractManagedTcpServer {
     public static final String DOUBLE_PAYLOAD_PREFIX = "DOUBLE:";
     public static final String RECORD_PAYLOAD_PREFIX = "RECORDS:";
+    public static final String LEGACY_PAIR_PREFIX = "LEGACY_PAIR:";
+    public static final String LEGACY_CAESAR_PREFIX = "LEGACY_CAESAR:";
+    public static final String LEGACY_SINGLE_INT_PREFIX = "LEGACY_SINGLE_INT:";
+    public static final String LEGACY_BLOCK_PREFIX = "LEGACY_BLOCK:";
 
     private final NetworkJudge judge;
 
@@ -39,7 +43,27 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                     handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_DATA
             );
             attemptId = challenge.attemptId();
-            if (challenge.payload().startsWith(RECORD_PAYLOAD_PREFIX)) {
+            if (challenge.payload().startsWith(LEGACY_PAIR_PREFIX)) {
+                int[] values = integerValues(challenge.payload().substring(LEGACY_PAIR_PREFIX.length()));
+                if (values.length != 2) throw new IllegalStateException("Legacy pair requires two integers");
+                output.writeInt(values[0]);
+                output.writeInt(values[1]);
+            } else if (challenge.payload().startsWith(LEGACY_CAESAR_PREFIX)) {
+                String value = challenge.payload().substring(LEGACY_CAESAR_PREFIX.length());
+                int separator = value.lastIndexOf(';');
+                if (separator < 0) throw new IllegalStateException("Legacy Caesar payload is invalid");
+                output.writeUTF(value.substring(0, separator));
+                output.writeInt(Integer.parseInt(value.substring(separator + 1)));
+            } else if (challenge.payload().startsWith(LEGACY_SINGLE_INT_PREFIX)) {
+                output.writeInt(Integer.parseInt(
+                        challenge.payload().substring(LEGACY_SINGLE_INT_PREFIX.length())));
+            } else if (challenge.payload().startsWith(LEGACY_BLOCK_PREFIX)) {
+                String value = challenge.payload().substring(LEGACY_BLOCK_PREFIX.length());
+                int separator = value.indexOf(';');
+                if (separator < 0) throw new IllegalStateException("Legacy block payload is invalid");
+                output.writeInt(Integer.parseInt(value.substring(0, separator)));
+                output.writeUTF(value.substring(separator + 1));
+            } else if (challenge.payload().startsWith(RECORD_PAYLOAD_PREFIX)) {
                 String records = challenge.payload().substring(RECORD_PAYLOAD_PREFIX.length());
                 String[] rows = records.isEmpty() ? new String[0] : records.split("\\|", -1);
                 output.writeInt(rows.length);
@@ -58,9 +82,7 @@ public class TcpDataServer extends AbstractManagedTcpServer {
                 output.writeInt(values.length);
                 for (double value : values) output.writeDouble(value);
             } else {
-                int[] values = Arrays.stream(challenge.payload().split(","))
-                        .mapToInt(Integer::parseInt)
-                        .toArray();
+                int[] values = integerValues(challenge.payload());
                 output.writeInt(values.length);
                 for (int value : values) output.writeInt(value);
             }
@@ -88,6 +110,10 @@ public class TcpDataServer extends AbstractManagedTcpServer {
             );
         }
         return value;
+    }
+
+    private static int[] integerValues(String csv) {
+        return Arrays.stream(csv.split(",")).mapToInt(Integer::parseInt).toArray();
     }
 
     private void fail(UUID attemptId, Verdict verdict, String code) {

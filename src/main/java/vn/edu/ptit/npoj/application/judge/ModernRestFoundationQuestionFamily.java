@@ -34,7 +34,7 @@ public class ModernRestFoundationQuestionFamily implements QuestionHandlerFamily
                 handler("Q2072", ProtocolType.REST_METHOD, ModernRestFoundationQuestionFamily::q2072),
                 handler("Q2081", ProtocolType.REST_HEADER, ModernRestFoundationQuestionFamily::q2081),
                 hmacHandler(),
-                handler("Q2091", ProtocolType.REST_PATH, ModernRestFoundationQuestionFamily::q2091),
+                pathMembershipHandler(),
                 handler("Q2092", ProtocolType.REST_PATH, ModernRestFoundationQuestionFamily::q2092)
         );
     }
@@ -133,6 +133,20 @@ public class ModernRestFoundationQuestionFamily implements QuestionHandlerFamily
                 });
     }
 
+    private static QuestionHandler pathMembershipHandler() {
+        return new DeclarativeQuestionHandler("Q2091", ProtocolType.REST_PATH,
+                ModernRestFoundationQuestionFamily::q2091, (expected, submitted) -> {
+                    if (submitted == null || !submitted.matches("\\d+\\|USD")) {
+                        return Verdict.FORMAT_ERROR;
+                    }
+                    int separator = expected.indexOf('|');
+                    String id = submitted.substring(0, submitted.indexOf('|'));
+                    boolean allowed = List.of(expected.substring(0, separator).split(","))
+                            .contains(id);
+                    return allowed ? Verdict.ACCEPTED : Verdict.WRONG_ANSWER;
+                });
+    }
+
     private static GeneratedChallenge q2082(long seed) {
         var random = new SplittableRandom(seed);
         String nonce = token(random, 12);
@@ -152,7 +166,7 @@ public class ModernRestFoundationQuestionFamily implements QuestionHandlerFamily
                 + ",\"customer\":\"CUS-" + random.nextInt(100, 1_000)
                 + "\",\"totalVND\":" + random.nextInt(1_000_000, 9_000_000) + "}")
                 .collect(Collectors.joining(",", "[", "]"));
-        return challenge(json, random.nextInt(1, 5) + "|USD");
+        return challenge(json, "1,2,3,4|USD");
     }
 
     private static GeneratedChallenge q2092(long seed) {

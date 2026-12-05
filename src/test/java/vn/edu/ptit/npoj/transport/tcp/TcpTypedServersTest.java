@@ -7,9 +7,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.util.UUID;
+import java.io.BufferedReader;
+import java.io.BufferedWriter;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
+import java.io.InputStreamReader;
+import java.io.OutputStreamWriter;
 import java.net.Socket;
+import java.nio.charset.StandardCharsets;
 
 import org.junit.jupiter.api.Test;
 import vn.edu.ptit.npoj.application.network.NetworkChallenge;
@@ -129,5 +134,104 @@ class TcpTypedServersTest {
         } finally {
             server.stop();
         }
+    }
+
+    @Test
+    void dataStreamSupportsEveryLegacyTypedShape() throws Exception {
+        var judge = mock(NetworkJudge.class);
+        when(judge.begin("B21DCCN001", "Pair0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(TcpDataServer.LEGACY_PAIR_PREFIX + "7,9"));
+        when(judge.begin("B21DCCN001", "Caes0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(TcpDataServer.LEGACY_CAESAR_PREFIX + "khoor zruog;3"));
+        when(judge.begin("B21DCCN001", "Sing0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(TcpDataServer.LEGACY_SINGLE_INT_PREFIX + "42"));
+        when(judge.begin("B21DCCN001", "Blok0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(TcpDataServer.LEGACY_BLOCK_PREFIX + "3;1,2,3,4,5"));
+
+        var server = new TcpDataServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
+        server.start();
+        try {
+            try (var socket = dataSocket(server.boundPort(), "Pair0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(7);
+                assertThat(socket.input().readInt()).isEqualTo(9);
+                socket.output().writeUTF("16;63"); socket.output().flush();
+            }
+            try (var socket = dataSocket(server.boundPort(), "Caes0001")) {
+                assertThat(socket.input().readUTF()).isEqualTo("khoor zruog");
+                assertThat(socket.input().readInt()).isEqualTo(3);
+                socket.output().writeUTF("hello world"); socket.output().flush();
+            }
+            try (var socket = dataSocket(server.boundPort(), "Sing0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(42);
+                socket.output().writeUTF("101010"); socket.output().flush();
+            }
+            try (var socket = dataSocket(server.boundPort(), "Blok0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(3);
+                assertThat(socket.input().readUTF()).isEqualTo("1,2,3,4,5");
+                socket.output().writeUTF("3,2,1,5,4"); socket.output().flush();
+            }
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("hello world"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+        } finally {
+            server.stop();
+        }
+    }
+
+    @Test
+    void characterStreamSupportsMultipleInputAndOutputLines() throws Exception {
+        var judge = mock(NetworkJudge.class);
+        when(judge.begin("B21DCCN001", "Inpt0001", ProtocolType.TCP_CHARACTER))
+                .thenReturn(challenge(ProtocolType.TCP_CHARACTER, TcpCharacterServer.INPUT_LINES_PREFIX
+                        + "network" + TcpCharacterServer.LINE_SEPARATOR + "work"));
+        when(judge.begin("B21DCCN001", "Outp0001", ProtocolType.TCP_CHARACTER))
+                .thenReturn(challenge(ProtocolType.TCP_CHARACTER,
+                        TcpCharacterServer.TWO_ANSWER_LINES_PREFIX + "lap trinh mang may tinh"));
+
+        var server = new TcpCharacterServer(NetworkPropertiesFixtures.enabledOnEphemeralPorts(), judge);
+        server.start();
+        try {
+            try (var socket = new Socket("127.0.0.1", server.boundPort())) {
+                var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                var writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
+                writer.write("B21DCCN001;Inpt0001\n"); writer.flush();
+                assertThat(reader.readLine()).isEqualTo("network");
+                assertThat(reader.readLine()).isEqualTo("work");
+                writer.write("neta\n"); writer.flush();
+            }
+            try (var socket = new Socket("127.0.0.1", server.boundPort())) {
+                var reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+                var writer = new BufferedWriter(new OutputStreamWriter(socket.getOutputStream(), StandardCharsets.UTF_8));
+                writer.write("B21DCCN001;Outp0001\n"); writer.flush();
+                assertThat(reader.readLine()).isEqualTo("lap trinh mang may tinh");
+                writer.write("trinh\n4\n"); writer.flush();
+            }
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("trinh;4"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_CHARACTER));
+        } finally {
+            server.stop();
+        }
+    }
+
+    private static NetworkChallenge challenge(String payload) {
+        return challenge(ProtocolType.TCP_DATA, payload);
+    }
+
+    private static NetworkChallenge challenge(ProtocolType protocol, String payload) {
+        return new NetworkChallenge(UUID.randomUUID(), null, payload, protocol);
+    }
+
+    private static DataSocket dataSocket(int port, String qCode) throws Exception {
+        var socket = new Socket("127.0.0.1", port);
+        var input = new DataInputStream(socket.getInputStream());
+        var output = new DataOutputStream(socket.getOutputStream());
+        output.writeUTF("B21DCCN001;" + qCode); output.flush();
+        return new DataSocket(socket, input, output);
+    }
+
+    private record DataSocket(Socket socket, DataInputStream input, DataOutputStream output)
+            implements AutoCloseable {
+        @Override public void close() throws Exception { socket.close(); }
     }
 }

@@ -20,6 +20,9 @@ import vn.edu.ptit.npoj.transport.common.TransportProtocolException;
 
 @Component
 public class TcpCharacterServer extends AbstractManagedTcpServer {
+    public static final String INPUT_LINES_PREFIX = "INPUT_LINES:";
+    public static final String TWO_ANSWER_LINES_PREFIX = "TWO_ANSWER_LINES:";
+    public static final String LINE_SEPARATOR = "\u001f";
 
     private final NetworkJudge judge;
 
@@ -46,13 +49,29 @@ public class TcpCharacterServer extends AbstractManagedTcpServer {
                     handshake.studentCode(), handshake.qCode(), ProtocolType.TCP_CHARACTER
             );
             attemptId = challenge.attemptId();
-            writer.write(challenge.payload());
-            writer.newLine();
+            String payload = challenge.payload();
+            boolean twoAnswerLines = payload.startsWith(TWO_ANSWER_LINES_PREFIX);
+            if (twoAnswerLines) payload = payload.substring(TWO_ANSWER_LINES_PREFIX.length());
+            if (payload.startsWith(INPUT_LINES_PREFIX)) {
+                payload = payload.substring(INPUT_LINES_PREFIX.length());
+                for (String line : payload.split(LINE_SEPARATOR, -1)) {
+                    writer.write(line);
+                    writer.newLine();
+                }
+            } else {
+                writer.write(payload);
+                writer.newLine();
+            }
             writer.flush();
 
             String answer = TransportIo.readLineLimited(
                     reader, properties().maxInboundBytes()
             );
+            if (twoAnswerLines) {
+                answer += ";" + TransportIo.readLineLimited(
+                        reader, properties().maxInboundBytes()
+                );
+            }
             judge.submitTcp(attemptId, answer, ProtocolType.TCP_CHARACTER);
         } catch (SocketTimeoutException exception) {
             fail(attemptId, Verdict.TIMEOUT, "TCP_CHARACTER_TIMEOUT");

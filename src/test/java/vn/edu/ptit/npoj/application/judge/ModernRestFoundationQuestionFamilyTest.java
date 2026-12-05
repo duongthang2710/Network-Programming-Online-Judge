@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -30,7 +31,7 @@ class ModernRestFoundationQuestionFamilyTest {
                 var first = handler.generate(seed);
                 var second = handler.generate(seed);
                 assertThat(second).isEqualTo(first);
-                if (!alias.equals("Q2082")) {
+                if (!Set.of("Q2082", "Q2091").contains(alias)) {
                     assertThat(handler.judge(first.expectedAnswer(), first.expectedAnswer()))
                             .as("%s seed %s", alias, seed).isEqualTo(Verdict.ACCEPTED);
                 }
@@ -50,6 +51,20 @@ class ModernRestFoundationQuestionFamilyTest {
         assertThat(handler.judge(challenge.expectedAnswer(), signature + "|" + studentCode))
                 .isEqualTo(Verdict.ACCEPTED);
         assertThat(handler.judge(challenge.expectedAnswer(), signature + "|B21DCCN002"))
+                .isEqualTo(Verdict.WRONG_ANSWER);
+    }
+
+    @Test
+    void pathQuestionAcceptsEveryInvoiceIdReturnedByPhaseOne() {
+        QuestionHandler handler = handlers.get("Q2091");
+        var challenge = handler.generate(2091);
+
+        assertThat(challenge.expectedAnswer()).isEqualTo("1,2,3,4|USD");
+        for (int id = 1; id <= 4; id++) {
+            assertThat(handler.judge(challenge.expectedAnswer(), id + "|USD"))
+                    .isEqualTo(Verdict.ACCEPTED);
+        }
+        assertThat(handler.judge(challenge.expectedAnswer(), "5|USD"))
                 .isEqualTo(Verdict.WRONG_ANSWER);
     }
 }

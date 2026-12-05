@@ -18,6 +18,8 @@ import vn.edu.ptit.npoj.domain.judge.AnswerComparators;
 import vn.edu.ptit.npoj.domain.judge.GeneratedChallenge;
 import vn.edu.ptit.npoj.domain.judge.QuestionHandler;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
+import vn.edu.ptit.npoj.transport.tcp.TcpCharacterServer;
+import vn.edu.ptit.npoj.transport.tcp.TcpDataServer;
 
 /** Built-in compatibility profiles for the original PTIT socket question bank. */
 @Component
@@ -66,26 +68,30 @@ public class LegacySocketQuestionFamily implements QuestionHandlerFamily {
             case "JNP-704" -> challenge("3,1,2,5,4,7", "1,2,4,7;4");
             case "JNP-705" -> challenge("abcaefgh", "bcaefgh;7");
             case "JNP-721" -> challenge("a2bca2b", "a:2,2:2,b:2,");
-            case "JNP-800" -> challenge("7,9", "16;63");
+            case "JNP-800" -> challenge(TcpDataServer.LEGACY_PAIR_PREFIX + "7,9", "16;63");
             case "JNP-801" -> challenge("8;1,2,4,6,8", "3,5,7");
             case "JNP-802" -> challenge("7;1,2,2,4,6", "3,5,7");
-            case "JNP-803" -> challenge("networkprogramming", "r:5,9,12,");
-            case "JNP-914" -> challenge("3;khoor#zruog", "hello world");
+            case "JNP-803" -> challenge("networkprogramming", "r:6,9,12,");
+            case "JNP-914" -> challenge(TcpDataServer.LEGACY_CAESAR_PREFIX + "khoor zruog;3",
+                    "hello world");
             case "JNP-915", "JNP-935" -> challenge("a1!bA-a-c2B", "abAcB");
-            case "JNP-916", "JNP-936" -> challenge("network;work", "neta");
+            case "JNP-916" -> challenge(TcpCharacterServer.INPUT_LINES_PREFIX + "network"
+                    + TcpCharacterServer.LINE_SEPARATOR + "work", "neta");
+            case "JNP-936" -> challenge("network;work", "neta");
             case "JNP-934" -> challenge("Khoor Zruog;3", "Hello World");
             case "JNP-981" -> challenge("1,2,3,4,5,6,1,6", "0.25,0.125,0.125,0.125,0.125,0.25");
             case "JNP-982" -> challenge("5,2,1,4,3", "[2, 4];[1, 3, 5]");
             case "JNP-987" -> challenge("8,2,5,1,9,3", "8;2");
             case "JNP-988" -> challenge("2,4,6,8", "20;5.0;5.0");
-            case "JNP-989" -> challenge("lap trinh mang may tinh", "trinh;4");
+            case "JNP-989" -> challenge(TcpCharacterServer.TWO_ANSWER_LINES_PREFIX
+                    + "lap trinh mang may tinh", "trinh;4");
             case "JNP-990" -> challenge("Java socket RMI api", "Java RMI api socket");
             case "JNP-991" -> challenge("987654", "39");
             case "JNP-992" -> challenge("8", "2,3,5,7,11,13,17,19");
             case "JNP-993" -> challenge("aaaaazzbbbccd", "5a2z3b2c1d");
             case "JNP-994" -> challenge("7", "7 22 11 34 17 52 26 13 40 20 10 5 16 8 4 2 1;17");
-            case "JNP-995" -> challenge("42", "101010");
-            case "JNP-996" -> challenge("42", "101010;2A");
+            case "JNP-995" -> challenge(TcpDataServer.LEGACY_SINGLE_INT_PREFIX + "42", "101010");
+            case "JNP-996" -> challenge(TcpDataServer.LEGACY_SINGLE_INT_PREFIX + "42", "101010;2A");
             case "JNP-997" -> challenge("pear,fig,banana,apple", "apple,banana,fig,pear");
             case "JNP-998" -> challenge("101101;11011", "72");
             case "JNP-999" -> challenge("3;1,3,-1,-3,5,3,6,7", "3,3,5,5,6,7");
@@ -94,17 +100,26 @@ public class LegacySocketQuestionFamily implements QuestionHandlerFamily {
             case "JNP-1443" -> reverseBase64("network judge");
             case "JNP-1444" -> challenge("socket2026", "0226cekost");
             case "JNP-1445" -> utf8Envelope("Lập trình mạng");
-            case "JNP-1446" -> challenge("3,1,2,3,4,5,6,7,8", "3,2,1,6,5,4,8,7");
+            case "JNP-1446" -> challenge(TcpDataServer.LEGACY_BLOCK_PREFIX
+                            + "3;1,2,3,4,5,6,7,8", "3,2,1,6,5,4,8,7");
             case "JNP-1447" -> challenge("network tcp a judge socket", "a, tcp, judge, socket, network");
-            case "JNP-1448" -> challenge("book keeper", "k1o2b1 r1e2p1e1k1");
+            case "JNP-1448" -> challenge("book keeper", "ko2b re2pek");
             case "JNP-1450" -> bigIntegerPair(random);
-            case "JNP-1451" -> challenge("GET /judge?id=42 HTTP/1.1\r\nHost: example.edu\r\n\r\n",
+            case "JNP-1451" -> challenge("GET /judge?id=42 " + Q1561Handler.FRAME_SEPARATOR
+                            + "HTTP/1.1\r\nHost: ex" + Q1561Handler.FRAME_SEPARATOR
+                            + "ample.edu\r\n\r\n",
                     "GET;/judge?id=42;example.edu");
-            case "JNP-1452" -> challenge("name=network%20judge&code=JNP%2D1452",
+            case "JNP-1452" -> challenge("name=network%20" + Q1561Handler.FRAME_SEPARATOR
+                            + "judge&code=JNP%2D1452",
                     "code=JNP-1452;name=network judge");
-            case "JNP-1453" -> challenge("10.0.0.8 - GET /api/judge 200", "ip=10.0.0.8;path=/api/judge;status=200");
-            case "JNP-1454" -> challenge("A01,OK|A02,FAIL|A03,OK|A04,FAIL", "OK=A01,A03;FAIL=A02,A04");
-            case "JNP-1455" -> challenge("{\"event\":\"submit\",\"user\":\"B21\",\"ok\":true}",
+            case "JNP-1453" -> challenge("ip=10.0.0.8;method=" + Q1561Handler.FRAME_SEPARATOR
+                            + "GET;path=/api/judge;" + Q1561Handler.FRAME_SEPARATOR + "status=200",
+                    "ip=10.0.0.8;path=/api/judge;status=200");
+            case "JNP-1454" -> challenge("A01,CREATE,OK|A02,UPDATE,FAIL"
+                            + Q1561Handler.FRAME_SEPARATOR + "A03,DELETE,OK|A04,READ,FAIL",
+                    "OK=A01,A03;FAIL=A02,A04");
+            case "JNP-1455" -> challenge("{\"event\":\"sub" + Q1561Handler.FRAME_SEPARATOR
+                            + "mit\",\"user\":\"B21\",\"ok\":true}",
                     "event=submit;user=B21;ok=1");
             default -> throw new IllegalArgumentException("Unsupported legacy socket alias " + alias);
         };
@@ -128,9 +143,18 @@ public class LegacySocketQuestionFamily implements QuestionHandlerFamily {
     }
 
     private static GeneratedChallenge bigIntegerPair(SplittableRandom random) {
-        BigInteger first = new BigInteger(80, new java.util.Random(random.nextLong()));
-        BigInteger second = new BigInteger(80, new java.util.Random(random.nextLong()));
-        return challenge(first + ";" + second, first.add(second) + ";" + first.subtract(second));
+        String firstText = decimalDigits(random, random.nextInt(25, 51));
+        String secondText = decimalDigits(random, random.nextInt(20, 41));
+        BigInteger first = new BigInteger(firstText);
+        BigInteger second = new BigInteger(secondText);
+        return challenge(firstText + ";" + secondText,
+                first.add(second) + "," + first.subtract(second));
+    }
+
+    private static String decimalDigits(SplittableRandom random, int length) {
+        StringBuilder value = new StringBuilder(length);
+        for (int index = 0; index < length; index++) value.append(random.nextInt(10));
+        return value.toString();
     }
 
     private static long crc(String value) {

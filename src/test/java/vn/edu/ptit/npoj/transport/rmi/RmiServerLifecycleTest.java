@@ -50,6 +50,9 @@ class RmiServerLifecycleTest {
             service.submitData("B21DCCN001", "Ab3dE7xY", "2:3".getBytes(StandardCharsets.UTF_8));
             verify(judge, timeout(2_000)).submitForCredentials(
                     "B21DCCN001", "Ab3dE7xY", "2:3", ProtocolType.RMI_BYTE);
+            service.submitData("B21DCCN001", "Ab3dE7xY", new byte[]{65, 3, 66, 2, 67, 1});
+            verify(judge, timeout(2_000)).submitForCredentials(
+                    "B21DCCN001", "Ab3dE7xY", "65,3,66,2,67,1", ProtocolType.RMI_BYTE);
 
             when(judge.begin("B21DCCN001", "DataCode", ProtocolType.RMI_DATA))
                     .thenReturn(new NetworkChallenge(UUID.randomUUID(), null,

@@ -28,25 +28,22 @@ final class RmiPayloadCodec {
 
     static String encode(Object data) {
         if (data == null) throw new IllegalArgumentException("RMI submission data is required");
+        return value(data);
+    }
+
+    private static String value(Object data) {
         if (data instanceof String string) return string;
         if (data instanceof Number || data instanceof Boolean || data instanceof Character) return data.toString();
         if (data instanceof Collection<?> collection) {
-            return collection.stream().map(RmiPayloadCodec::scalar)
+            return collection.stream().map(RmiPayloadCodec::value)
                     .collect(Collectors.joining(",", "[", "]"));
         }
         if (data.getClass().isArray()) {
             int length = Array.getLength(data);
             return java.util.stream.IntStream.range(0, length)
-                    .mapToObj(index -> scalar(Array.get(data, index)))
+                    .mapToObj(index -> value(Array.get(data, index)))
                     .collect(Collectors.joining(",", "[", "]"));
         }
         throw new IllegalArgumentException("Unsupported RMI data submission type: " + data.getClass().getName());
-    }
-
-    private static String scalar(Object value) {
-        if (value instanceof String || value instanceof Number || value instanceof Boolean || value instanceof Character) {
-            return value.toString();
-        }
-        throw new IllegalArgumentException("RMI collection contains unsupported value");
     }
 }

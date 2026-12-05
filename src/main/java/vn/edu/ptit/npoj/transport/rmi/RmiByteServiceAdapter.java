@@ -3,6 +3,7 @@ package vn.edu.ptit.npoj.transport.rmi;
 import java.nio.charset.StandardCharsets;
 import java.rmi.RemoteException;
 import java.util.Arrays;
+import java.util.stream.Collectors;
 
 import RMI.ByteService;
 import org.springframework.stereotype.Component;
@@ -35,10 +36,22 @@ public class RmiByteServiceAdapter implements ByteService {
     public void submitData(String studentCode, String qCode, byte[] data) throws RemoteException {
         if (data == null) throw new RemoteException("Submission data is required");
         try {
-            judge.submitForCredentials(studentCode, qCode,
-                    new String(data, StandardCharsets.UTF_8), ProtocolType.RMI_BYTE);
+            boolean printableAscii = bytesArePrintableAscii(data);
+            String answer = printableAscii ? new String(data, StandardCharsets.UTF_8)
+                    : java.util.stream.IntStream.range(0, data.length)
+                    .map(index -> Byte.toUnsignedInt(data[index]))
+                    .mapToObj(Integer::toString).collect(Collectors.joining(","));
+            judge.submitForCredentials(studentCode, qCode, answer, ProtocolType.RMI_BYTE);
         } catch (RuntimeException exception) {
             throw new RemoteException("Cannot judge RMI byte submission", exception);
         }
+    }
+
+    private static boolean bytesArePrintableAscii(byte[] data) {
+        for (byte value : data) {
+            int unsigned = Byte.toUnsignedInt(value);
+            if (unsigned < 32 || unsigned > 126) return false;
+        }
+        return true;
     }
 }

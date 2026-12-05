@@ -9,6 +9,8 @@ import java.util.Arrays;
 
 import UDP.Employee;
 import UDP.PricedProduct;
+import UDP.Book;
+import UDP.Product;
 import org.springframework.stereotype.Component;
 import vn.edu.ptit.npoj.application.network.NetworkJudge;
 import vn.edu.ptit.npoj.config.NetworkProperties;
@@ -44,9 +46,11 @@ public class UdpObjectServer extends AbstractManagedUdpServer {
         String requestId = new String(payload, 0, REQUEST_ID_LENGTH, StandardCharsets.US_ASCII);
         try (var input = SafeObjectStreams.input(
                 new ByteArrayInputStream(Arrays.copyOfRange(payload, REQUEST_ID_LENGTH, payload.length)),
-                properties().maxInboundBytes(), Employee.class, PricedProduct.class, String.class)) {
+                properties().maxInboundBytes(), Employee.class, PricedProduct.class,
+                Product.class, Book.class, String.class)) {
             Object answer = input.readObject();
-            if (!(answer instanceof Employee) && !(answer instanceof PricedProduct)) throw invalid();
+            if (!(answer instanceof Employee) && !(answer instanceof PricedProduct)
+                    && !(answer instanceof Product) && !(answer instanceof Book)) throw invalid();
             judge.submitUdp(requestId, ObjectPayloads.canonicalUdp((java.io.Serializable) answer),
                     ProtocolType.UDP_OBJECT);
         }
