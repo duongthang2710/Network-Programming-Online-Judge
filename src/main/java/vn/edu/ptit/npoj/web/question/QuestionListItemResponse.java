@@ -15,11 +15,13 @@ public record QuestionListItemResponse(
         String level,
         QuestionSupportStatus supportStatus,
         String qCode,
+        boolean attempted,
         boolean accepted
 ) {
     static QuestionListItemResponse from(
             QuestionSummary question,
             String qCode,
+            boolean attempted,
             boolean accepted
     ) {
         return new QuestionListItemResponse(
@@ -31,6 +33,7 @@ public record QuestionListItemResponse(
                 question.level(),
                 question.supportStatus(),
                 qCode,
+                attempted,
                 accepted
         );
     }

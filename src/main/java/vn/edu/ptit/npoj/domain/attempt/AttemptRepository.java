@@ -27,6 +27,11 @@ public interface AttemptRepository {
             List<String> questionAliases
     );
 
+    Set<String> findAttemptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
+    );
+
     Optional<Attempt> claimByStudentCodeAndQCodeHash(
             String studentCode,
             String qCodeHash,

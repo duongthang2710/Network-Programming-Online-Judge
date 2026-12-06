@@ -122,4 +122,23 @@ class AttemptServiceTest {
                 .containsExactly("JNP-600");
         verify(repository).findAcceptedPracticeQuestionAliases(userId, aliases);
     }
+
+    @Test
+    void delegatesAttemptedPracticeAliasesWithinCurrentUserScope() {
+        var repository = mock(AttemptRepository.class);
+        var userId = UUID.randomUUID();
+        var aliases = List.of("JNP-600", "JNP-601");
+        when(repository.findAttemptedPracticeQuestionAliases(userId, aliases))
+                .thenReturn(Set.of("JNP-601"));
+        var service = new AttemptService(
+                mock(QuestionCatalogService.class), repository,
+                mock(AttemptCreationService.class), mock(RuntimeQCodeGenerator.class),
+                new RuntimeQCodeHasher(),
+                new AttemptProperties(Duration.ofMinutes(10), Duration.ofSeconds(30)),
+                Clock.systemUTC());
+
+        assertThat(service.attemptedPracticeQuestionAliases(userId, aliases))
+                .containsExactly("JNP-601");
+        verify(repository).findAttemptedPracticeQuestionAliases(userId, aliases);
+    }
 }

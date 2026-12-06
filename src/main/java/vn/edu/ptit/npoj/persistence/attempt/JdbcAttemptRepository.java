@@ -199,6 +199,32 @@ public class JdbcAttemptRepository implements AttemptRepository {
     }
 
     @Override
+    public Set<String> findAttemptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
+    ) {
+        return new HashSet<>(jdbcTemplate.query(
+                """
+                SELECT DISTINCT q.alias
+                FROM attempt a
+                JOIN question_version qv ON qv.id = a.question_version_id
+                JOIN question q ON q.id = qv.question_id
+                JOIN question_access qa
+                  ON qa.user_id = a.user_id
+                 AND qa.question_version_id = a.question_version_id
+                 AND qa.qcode_hash = a.runtime_qcode_hash
+                 AND qa.scope_type = 'PRACTICE'
+                WHERE a.user_id = :userId
+                  AND q.alias IN (:questionAliases)
+                  AND a.state = 'CLOSED'
+                  AND a.verdict IS NOT NULL
+                """,
+                Map.of("userId", userId, "questionAliases", questionAliases),
+                (resultSet, rowNumber) -> resultSet.getString("alias")
+        ));
+    }
+
+    @Override
     public Optional<Attempt> claimByStudentCodeAndQCodeHash(
             String studentCode,
             String qCodeHash,

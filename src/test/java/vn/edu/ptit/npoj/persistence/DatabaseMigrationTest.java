@@ -254,6 +254,9 @@ class DatabaseMigrationTest {
         assertThat(attempts.findAcceptedPracticeQuestionAliases(
                 userId, java.util.List.of(source.alias(), "NOT-ACCEPTED")
         )).containsExactly(source.alias());
+        assertThat(attempts.findAttemptedPracticeQuestionAliases(
+                userId, java.util.List.of(source.alias(), "NOT-ATTEMPTED")
+        )).containsExactly(source.alias());
 
         var overdueAttempt = attempt(
                 userId,

@@ -194,7 +194,15 @@
         const status = document.querySelector("#catalog-status");
         status.textContent = `Hiển thị ${result.content.length} / ${result.totalElements} bài phù hợp`;
         if (!result.content.length) { target.innerHTML = `<div class="empty-state"><h3>Không có bài phù hợp</h3><p>Đổi từ khóa hoặc bỏ bớt bộ lọc để mở rộng kết quả.</p></div>`; return; }
-        target.innerHTML = result.content.map(q => `<a class="question-row" data-accepted="${q.accepted}" href="#/questions/${encodeURIComponent(q.alias)}" aria-label="${escapeHtml(q.title)}, ${escapeHtml(q.protocolType)}${q.accepted ? ", đã hoàn thành" : ""}"><code class="question-qcode">${escapeHtml(q.qCode)}</code><span class="protocol-tag" data-family="${escapeHtml(q.protocolType.split("_", 1)[0])}">${escapeHtml(q.protocolType)}</span><span class="question-title">${escapeHtml(q.title)}</span><span class="question-level">${escapeHtml(prettyLevel(q.level))}</span>${q.accepted ? `<span class="question-check" title="Đã hoàn thành" aria-hidden="true">✓</span>` : `<span class="question-open" aria-hidden="true">›</span>`}</a>`).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} bài</span><div><button class="button button-secondary" data-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
+        target.innerHTML = result.content.map(q => {
+            const statusLabel = q.accepted ? ", đã hoàn thành" : q.attempted ? ", đã làm nhưng chưa Accepted" : "";
+            const statusIcon = q.accepted
+                ? `<span class="question-check" title="Đã hoàn thành" aria-hidden="true">✓</span>`
+                : q.attempted
+                    ? `<span class="question-rejected" title="Đã làm nhưng chưa Accepted" aria-hidden="true">×</span>`
+                    : `<span class="question-open" aria-hidden="true">›</span>`;
+            return `<a class="question-row" data-attempted="${q.attempted}" data-accepted="${q.accepted}" href="#/questions/${encodeURIComponent(q.alias)}" aria-label="${escapeHtml(q.title)}, ${escapeHtml(q.protocolType)}${statusLabel}"><code class="question-qcode">${escapeHtml(q.qCode)}</code><span class="protocol-tag" data-family="${escapeHtml(q.protocolType.split("_", 1)[0])}">${escapeHtml(q.protocolType)}</span><span class="question-title">${escapeHtml(q.title)}</span><span class="question-level">${escapeHtml(prettyLevel(q.level))}</span>${statusIcon}</a>`;
+        }).join("") + `<div class="pagination"><span>Trang ${result.page + 1}/${Math.max(1, result.totalPages)} · ${result.totalElements} bài</span><div><button class="button button-secondary" data-page="${result.page - 1}" ${result.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-secondary" data-page="${result.page + 1}" ${result.page + 1 >= result.totalPages ? "disabled" : ""}>Sau</button></div></div>`;
         target.querySelectorAll("[data-page]").forEach(button => button.onclick = () => { state.filters.page = Number(button.dataset.page); loadCatalogResults(); window.scrollTo({ top: document.querySelector(".catalog-toolbar").offsetTop - 90, behavior: "smooth" }); });
     }
 

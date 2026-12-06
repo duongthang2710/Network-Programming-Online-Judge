@@ -58,14 +58,20 @@ public class QuestionCatalogController {
                 size
         );
         var accesses = accessService.practices(principal.userId(), result.content());
+        var aliases = result.content().stream().map(question -> question.alias()).toList();
+        var attemptedAliases = attemptService.attemptedPracticeQuestionAliases(
+                principal.userId(),
+                aliases
+        );
         var acceptedAliases = attemptService.acceptedPracticeQuestionAliases(
                 principal.userId(),
-                result.content().stream().map(question -> question.alias()).toList()
+                aliases
         );
         var content = java.util.stream.IntStream.range(0, result.content().size())
                 .mapToObj(index -> QuestionListItemResponse.from(
                         result.content().get(index),
                         accesses.get(index).qCode(),
+                        attemptedAliases.contains(result.content().get(index).alias()),
                         acceptedAliases.contains(result.content().get(index).alias())
                 ))
                 .toList();

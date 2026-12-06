@@ -122,4 +122,14 @@ public class AttemptService {
         }
         return repository.findAcceptedPracticeQuestionAliases(userId, questionAliases);
     }
+
+    public Set<String> attemptedPracticeQuestionAliases(
+            UUID userId,
+            List<String> questionAliases
+    ) {
+        if (questionAliases.isEmpty()) {
+            return Set.of();
+        }
+        return repository.findAttemptedPracticeQuestionAliases(userId, questionAliases);
+    }
 }
