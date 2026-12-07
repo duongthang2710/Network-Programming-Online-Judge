@@ -1,5 +1,6 @@
 package vn.edu.ptit.npoj.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,7 +14,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.config.YamlPropertiesFactoryBean;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -122,5 +125,14 @@ class SecurityConfigurationTest {
     void retainsCsrfProtectionForSessionBasedApi() throws Exception {
         mockMvc.perform(post("/api/v1/auth/logout").with(user("student").roles("USER")))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void keepsLoginSessionAndCookieForThirtyDaysByDefault() {
+        var yaml = new YamlPropertiesFactoryBean();
+        yaml.setResources(new FileSystemResource("src/main/resources/application.yml"));
+        assertThat(yaml.getObject())
+                .containsEntry("server.servlet.session.timeout", "${SESSION_TIMEOUT:30d}")
+                .containsEntry("server.servlet.session.cookie.max-age", "${SESSION_COOKIE_MAX_AGE:30d}");
     }
 }

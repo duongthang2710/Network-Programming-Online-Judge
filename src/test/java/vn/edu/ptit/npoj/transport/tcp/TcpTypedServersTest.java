@@ -145,6 +145,8 @@ class TcpTypedServersTest {
                 .thenReturn(challenge(ProtocolType.TCP_DATA, "khoor zruog;3", "JNP-914"));
         when(judge.begin("B21DCCN001", "Sing0001", ProtocolType.TCP_DATA))
                 .thenReturn(challenge(ProtocolType.TCP_DATA, "42", "JNP-995"));
+        when(judge.begin("B21DCCN001", "Hexa0001", ProtocolType.TCP_DATA))
+                .thenReturn(challenge(ProtocolType.TCP_DATA, "15226", "JNP-996"));
         when(judge.begin("B21DCCN001", "Blok0001", ProtocolType.TCP_DATA))
                 .thenReturn(challenge(ProtocolType.TCP_DATA, "3;1,2,3,4,5", "JNP-1446"));
         when(judge.begin("B21DCCN001", "Prob0001", ProtocolType.TCP_DATA))
@@ -158,7 +160,9 @@ class TcpTypedServersTest {
             try (var socket = dataSocket(server.boundPort(), "Pair0001")) {
                 assertThat(socket.input().readInt()).isEqualTo(7);
                 assertThat(socket.input().readInt()).isEqualTo(9);
-                socket.output().writeUTF("16;63"); socket.output().flush();
+                socket.output().writeInt(16);
+                socket.output().writeInt(63);
+                socket.output().flush();
             }
             try (var socket = dataSocket(server.boundPort(), "Caes0001")) {
                 assertThat(socket.input().readUTF()).isEqualTo("khoor zruog");
@@ -168,6 +172,10 @@ class TcpTypedServersTest {
             try (var socket = dataSocket(server.boundPort(), "Sing0001")) {
                 assertThat(socket.input().readInt()).isEqualTo(42);
                 socket.output().writeUTF("101010"); socket.output().flush();
+            }
+            try (var socket = dataSocket(server.boundPort(), "Hexa0001")) {
+                assertThat(socket.input().readInt()).isEqualTo(15226);
+                socket.output().writeUTF("11101101111010;3B7A"); socket.output().flush();
             }
             try (var socket = dataSocket(server.boundPort(), "Blok0001")) {
                 assertThat(socket.input().readInt()).isEqualTo(3);
@@ -197,7 +205,20 @@ class TcpTypedServersTest {
                 socket.output().flush();
             }
             verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("16;63"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
                     org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("hello world"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("101010"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(),
+                    org.mockito.ArgumentMatchers.eq("11101101111010;3B7A"),
+                    org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
+            verify(judge, timeout(2_000)).submitTcp(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.eq("3,2,1,5,4"),
                     org.mockito.ArgumentMatchers.eq(ProtocolType.TCP_DATA));
             verify(judge, timeout(2_000)).submitTcp(
                     org.mockito.ArgumentMatchers.any(),

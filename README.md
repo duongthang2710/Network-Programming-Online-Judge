@@ -54,8 +54,9 @@ Luồng web dùng session cookie. Lấy CSRF token từ `/api/v1/auth/csrf`, sau
 Khi triển khai ra Internet, chạy profile Caddy để có HTTPS và đặt
 `SESSION_COOKIE_SECURE=true`. Cổng ứng dụng `8080` mặc định chỉ bind vào `127.0.0.1`; người
 dùng bên ngoài phải đi qua Caddy trên cổng `443`. Không đặt `HTTP_HOST_BIND=0.0.0.0` khi
-không có reverse proxy/TLS. Session cookie dùng `HttpOnly`, `SameSite=Strict` và hết hạn sau
-30 phút không hoạt động (có thể đổi bằng `SESSION_TIMEOUT`).
+không có reverse proxy/TLS. Session cookie dùng `HttpOnly`, `SameSite=Strict`, tồn tại qua
+lần đóng trình duyệt và mặc định hết hạn sau 30 ngày không hoạt động. Có thể đổi bằng
+`SESSION_TIMEOUT` và `SESSION_COOKIE_MAX_AGE`.
 
 Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` hiển thị trực tiếp WSDL PTIT tại Exam Server `36.50.135.242:2221` (có thể đổi bằng `PTIT_WSDL_HOST`). Lưu ý PTIT chỉ chấp nhận mã sinh viên/qCode do chính PTIT cấp; qCode do NPOJ local cấp chỉ được máy chấm local xác thực. Các bài `SOAP_*` vẫn trỏ về SOAP server local.
 

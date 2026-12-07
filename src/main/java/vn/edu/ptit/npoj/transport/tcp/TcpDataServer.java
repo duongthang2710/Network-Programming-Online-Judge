@@ -92,7 +92,9 @@ public class TcpDataServer extends AbstractManagedTcpServer {
             output.flush();
 
             String answer;
-            if ("JNP-981".equals(alias)) {
+            if ("JNP-800".equals(alias)) {
+                answer = input.readInt() + ";" + input.readInt();
+            } else if ("JNP-981".equals(alias)) {
                 StringBuilder values = new StringBuilder();
                 for (int index = 0; index < 6; index++) {
                     if (index > 0) values.append(',');

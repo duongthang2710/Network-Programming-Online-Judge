@@ -4,11 +4,12 @@ server:
   forward-headers-strategy: framework
   servlet:
     session:
-      timeout: ${SESSION_TIMEOUT:30m}
+      timeout: ${SESSION_TIMEOUT:30d}
       cookie:
         http-only: true
         same-site: strict
         secure: ${SESSION_COOKIE_SECURE:false}
+        max-age: ${SESSION_COOKIE_MAX_AGE:30d}
 
 spring:
   application:

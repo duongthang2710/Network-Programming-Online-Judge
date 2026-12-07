@@ -89,6 +89,66 @@ class LegacySocketQuestionFamilyTest {
     }
 
     @Test
+    void everyLegacyTcpDataAnswerIsDerivedFromItsGeneratedInput() {
+        var pair = challenge("JNP-800");
+        int[] pairValues = java.util.Arrays.stream(pair.payload().split(","))
+                .mapToInt(Integer::parseInt).toArray();
+        assertThat(pair.expectedAnswer())
+                .isEqualTo((pairValues[0] + pairValues[1]) + ";" + (pairValues[0] * pairValues[1]));
+
+        var caesar = challenge("JNP-914");
+        String[] caesarValues = caesar.payload().split(";", -1);
+        int shift = Integer.parseInt(caesarValues[1]);
+        String decoded = caesarValues[0].chars().map(value -> value == ' ' ? value
+                        : 'a' + Math.floorMod(value - 'a' - shift, 26))
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+                .toString();
+        assertThat(caesar.expectedAnswer()).isEqualTo(decoded);
+
+        var dice = challenge("JNP-981");
+        int[] rolls = java.util.Arrays.stream(dice.payload().split(","))
+                .mapToInt(Integer::parseInt).toArray();
+        int[] counts = new int[6];
+        for (int roll : rolls) counts[roll - 1]++;
+        assertThat(dice.expectedAnswer()).isEqualTo(java.util.Arrays.stream(counts)
+                .mapToObj(count -> Float.toString((float) count / rolls.length))
+                .collect(Collectors.joining(",")));
+
+        var statistics = challenge("JNP-988");
+        int[] values = java.util.Arrays.stream(statistics.payload().split(","))
+                .mapToInt(Integer::parseInt).toArray();
+        int sum = java.util.Arrays.stream(values).sum();
+        float average = (float) sum / values.length;
+        float variance = 0;
+        for (int value : values) variance += (value - average) * (value - average);
+        variance /= values.length;
+        assertThat(statistics.expectedAnswer()).isEqualTo(sum + ";" + average + ";" + variance);
+
+        var binary = challenge("JNP-995");
+        int decimal = Integer.parseInt(binary.payload());
+        assertThat(binary.expectedAnswer()).isEqualTo(Integer.toBinaryString(decimal));
+
+        var binaryHex = challenge("JNP-996");
+        decimal = Integer.parseInt(binaryHex.payload());
+        assertThat(binaryHex.expectedAnswer()).isEqualTo(Integer.toBinaryString(decimal) + ";"
+                + Integer.toHexString(decimal).toUpperCase(java.util.Locale.ROOT));
+
+        var blocks = challenge("JNP-1446");
+        String[] blockInput = blocks.payload().split(";", -1);
+        int size = Integer.parseInt(blockInput[0]);
+        int[] blockValues = java.util.Arrays.stream(blockInput[1].split(","))
+                .mapToInt(Integer::parseInt).toArray();
+        for (int start = 0; start < blockValues.length; start += size) {
+            for (int left = start, right = Math.min(start + size, blockValues.length) - 1;
+                    left < right; left++, right--) {
+                int swap = blockValues[left]; blockValues[left] = blockValues[right]; blockValues[right] = swap;
+            }
+        }
+        assertThat(blocks.expectedAnswer()).isEqualTo(java.util.Arrays.stream(blockValues)
+                .mapToObj(Integer::toString).collect(Collectors.joining(",")));
+    }
+
+    @Test
     void everyLegacySocketQuestionVariesAcrossAttemptSeeds() {
         for (var handler : family.handlers()) {
             long variants = IntStream.range(1, 9)
