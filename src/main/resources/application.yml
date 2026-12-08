@@ -12,6 +12,10 @@ server:
         max-age: ${SESSION_COOKIE_MAX_AGE:30d}
 
 spring:
+  session:
+    timeout: ${SESSION_TIMEOUT:30d}
+    jdbc:
+      initialize-schema: never
   application:
     name: network-programming-online-judge
   lifecycle:

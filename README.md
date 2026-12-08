@@ -58,6 +58,15 @@ không có reverse proxy/TLS. Session cookie dùng `HttpOnly`, `SameSite=Strict`
 lần đóng trình duyệt và mặc định hết hạn sau 30 ngày không hoạt động. Có thể đổi bằng
 `SESSION_TIMEOUT` và `SESSION_COOKIE_MAX_AGE`.
 
+Session được lưu bằng Spring Session JDBC trong PostgreSQL (`spring_session` và
+`spring_session_attributes`), nên restart hoặc deploy lại ứng dụng vẫn giữ đăng nhập.
+Flyway tự tạo bảng bằng migration V9; không cần chạy SQL thủ công. Phiên hết hạn được
+dọn tự động. Khi nâng cấp từ phiên lưu trong RAM, người dùng cần đăng nhập lại một lần
+để tạo phiên mới trong database. Giữ `SESSION_TIMEOUT=30d` và
+`SESSION_COOKIE_MAX_AGE=30d` trong `.env` production (giá trị cũ trong `.env` sẽ ghi đè mặc định).
+Kiểm thử giao diện xử lý phiên bằng `node --test src/test/js/session.test.cjs`;
+CI chạy lệnh này cùng `./mvnw verify` (gồm test lưu/khôi phục session trên PostgreSQL).
+
 Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` hiển thị trực tiếp WSDL PTIT tại Exam Server `36.50.135.242:2221` (có thể đổi bằng `PTIT_WSDL_HOST`). Lưu ý PTIT chỉ chấp nhận mã sinh viên/qCode do chính PTIT cấp; qCode do NPOJ local cấp chỉ được máy chấm local xác thực. Các bài `SOAP_*` vẫn trỏ về SOAP server local.
 
 Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Coverage manifest riêng tư tại `QUESTION_COVERAGE_PATH` chỉ chứa alias, checksum, implementation key và tham số generator; cả hai tệp đều nằm trong volume `question/` bị Git ignore. Đặt `QUESTION_BANK_REQUIRED=true` và `QUESTION_COVERAGE_REQUIRED=true` ở production để fail-fast nếu volume chưa được mount hoặc coverage chưa sẵn sàng.

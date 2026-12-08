@@ -133,6 +133,8 @@ class SecurityConfigurationTest {
         yaml.setResources(new FileSystemResource("src/main/resources/application.yml"));
         assertThat(yaml.getObject())
                 .containsEntry("server.servlet.session.timeout", "${SESSION_TIMEOUT:30d}")
-                .containsEntry("server.servlet.session.cookie.max-age", "${SESSION_COOKIE_MAX_AGE:30d}");
+                .containsEntry("server.servlet.session.cookie.max-age", "${SESSION_COOKIE_MAX_AGE:30d}")
+                .containsEntry("spring.session.timeout", "${SESSION_TIMEOUT:30d}")
+                .containsEntry("spring.session.jdbc.initialize-schema", "never");
     }
 }

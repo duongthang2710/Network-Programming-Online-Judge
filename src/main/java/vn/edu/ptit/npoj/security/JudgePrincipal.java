@@ -20,6 +20,8 @@ public record JudgePrincipal(
         UserStatus status
 ) implements UserDetails {
 
+    private static final long serialVersionUID = 1L;
+
     public static JudgePrincipal from(UserAccount account) {
         return new JudgePrincipal(
                 account.id(),

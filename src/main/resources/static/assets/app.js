@@ -2,6 +2,7 @@
     "use strict";
 
     const state = { user: null, csrf: null, catalog: null, system: null, examAccess: {}, filters: { page: 0, size: 20, keyword: "", protocolFamily: "", protocolType: "", level: "" } };
+    let authStatus = "checking";
     const catalogProtocols = ["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"];
     const catalogFamilies = [...new Set(catalogProtocols.map(protocol => protocol.split("_", 1)[0]))];
     const main = document.querySelector("#app-main");
@@ -31,10 +32,12 @@
             const error = new Error(payload.message || payload.detail || `Yêu cầu thất bại (${response.status})`);
             error.status = response.status;
             error.code = payload.code;
-            if (payload.code === "ACCOUNT_NOT_APPROVED") {
+            if ((response.status === 401 && payload.code === "AUTHENTICATION_REQUIRED")
+                    || payload.code === "ACCOUNT_NOT_APPROVED") {
                 state.user = null; state.csrf = null; state.examAccess = {};
+                authStatus = "ready";
                 renderSession();
-                location.hash = "#/login";
+                if (path !== "/api/v1/auth/me") location.hash = "#/login";
             }
             throw error;
         }
@@ -67,6 +70,10 @@
 
     function renderSession() {
         document.querySelector("#admin-nav").hidden = state.user?.role !== "ADMIN";
+        if (!state.user && authStatus !== "ready") {
+            sessionActions.textContent = authStatus === "checking" ? "Đang kiểm tra đăng nhập…" : "Chưa kiểm tra được phiên đăng nhập";
+            return;
+        }
         if (!state.user) {
             sessionActions.innerHTML = `<a class="button button-quiet" href="#/login">Đăng nhập</a>`;
             return;
@@ -641,6 +648,11 @@
 
     async function render() {
         clearTimeout(pollTimer);
+        if (authStatus !== "ready") {
+            main.innerHTML = `<section class="empty-state"><h1>Chưa kiểm tra được phiên đăng nhập</h1><p>Kết nối tới máy chủ đang gián đoạn. Hãy thử lại; bạn chưa cần đăng nhập lại.</p><button class="button button-primary" id="retry-session">Thử lại</button></section>`;
+            document.querySelector("#retry-session").onclick = initialize;
+            return;
+        }
         const [section, id] = route();
         if (section === "home") homeView();
         else if (section === "login" || section === "register") authView(section);
@@ -654,12 +666,30 @@
     }
 
     async function initialize() {
-        try { state.user = await api("/api/v1/auth/me"); await loadCsrf(); } catch (_) { state.user = null; }
+        authStatus = "checking";
+        renderSession();
+        try {
+            state.user = await api("/api/v1/auth/me");
+            authStatus = "ready";
+            await loadCsrf();
+        } catch (error) {
+            if ((error.status === 401 && error.code === "AUTHENTICATION_REQUIRED")
+                    || error.code === "ACCOUNT_NOT_APPROVED") {
+                state.user = null;
+                authStatus = "ready";
+            } else {
+                authStatus = "unavailable";
+                renderSession();
+                await render();
+                return;
+            }
+        }
         renderSession();
         try { state.system = await api("/api/v1/system/info"); document.querySelector("#system-status").classList.add("online"); document.querySelector("#system-status").lastChild.textContent = " máy chấm sẵn sàng"; } catch (_) { document.querySelector("#system-status").lastChild.textContent = " máy chấm chưa phản hồi"; }
         await render();
     }
 
     window.addEventListener("hashchange", render);
+    window.addEventListener("online", () => { if (authStatus === "unavailable") initialize(); });
     initialize();
 })();

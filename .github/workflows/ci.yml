@@ -27,6 +27,14 @@ jobs:
       - name: Verify
         run: ./mvnw --batch-mode verify
 
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Verify browser session handling
+        run: node --test src/test/js/session.test.cjs
+
       - name: Build container image
         run: docker build --tag npoj:${{ github.sha }} .
 

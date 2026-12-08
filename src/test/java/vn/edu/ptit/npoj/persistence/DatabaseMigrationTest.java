@@ -73,6 +73,8 @@ class DatabaseMigrationTest {
                     "exam_session_item",
                     "account_review_event",
                     "api_rate_limit_bucket",
+                    "spring_session",
+                    "spring_session_attributes",
                     "flyway_schema_history"
             ));
         }
@@ -92,6 +94,45 @@ class DatabaseMigrationTest {
                 .isEqualTo(new vn.edu.ptit.npoj.security.RateLimitStore.RateLimitDecision(true, 0));
         assertThat(store.increment(key, 123L, 2).allowed()).isFalse();
         assertThat(store.deleteBefore(124L)).isGreaterThanOrEqualTo(1);
+    }
+
+    @Test
+    void restoresAuthenticatedSessionFromPostgreSqlWithANewRepository() {
+        var dataSource = new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(dataSource);
+        var transactions = new org.springframework.transaction.support.TransactionTemplate(
+                new org.springframework.jdbc.datasource.DataSourceTransactionManager(dataSource));
+        var writer = new org.springframework.session.jdbc.JdbcIndexedSessionRepository(jdbc, transactions);
+        writer.setDefaultMaxInactiveInterval(java.time.Duration.ofDays(30));
+        var reader = new org.springframework.session.jdbc.JdbcIndexedSessionRepository(jdbc, transactions);
+        assertSessionRoundTrip(writer, reader, jdbc);
+    }
+
+    private <S extends org.springframework.session.Session> void assertSessionRoundTrip(
+            org.springframework.session.SessionRepository<S> writer,
+            org.springframework.session.SessionRepository<S> reader,
+            org.springframework.jdbc.core.JdbcTemplate jdbc) {
+        var session = writer.createSession();
+        var principal = new vn.edu.ptit.npoj.security.JudgePrincipal(UUID.randomUUID(), "B23DCCN001",
+                "hash", "Session Test", vn.edu.ptit.npoj.domain.user.UserRole.USER,
+                vn.edu.ptit.npoj.domain.user.UserStatus.ACTIVE);
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken
+                .authenticated(principal, null, principal.getAuthorities()));
+        session.setAttribute("SPRING_SECURITY_CONTEXT", context);
+        writer.save(session);
+
+        var restored = reader.findById(session.getId());
+        assertThat(restored).isNotNull();
+        assertThat(restored.getMaxInactiveInterval()).isEqualTo(java.time.Duration.ofDays(30));
+        org.springframework.security.core.context.SecurityContext restoredContext =
+                restored.getAttribute("SPRING_SECURITY_CONTEXT");
+        assertThat(restoredContext.getAuthentication().getPrincipal()).isEqualTo(principal);
+        reader.deleteById(session.getId());
+        assertThat(writer.findById(session.getId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION_ATTRIBUTES WHERE SESSION_PRIMARY_ID "
+                + "NOT IN (SELECT PRIMARY_ID FROM SPRING_SESSION)", Integer.class)).isZero();
     }
 
     @Test
