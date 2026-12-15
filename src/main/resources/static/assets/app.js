@@ -13,6 +13,10 @@
     let catalogSearchTimer = null;
     let catalogRequestId = 0;
     let adminExamTemplates = [];
+    let leaderboardRequestId = 0;
+    let loginSessionsRequestId = 0;
+    const loginSessionsFilters = { page: 0, keyword: "", onlyMultiple: false };
+    const leaderboardFilters = { practice: { page: 0, keyword: "" }, contests: { page: 0, keyword: "", contestId: "" } };
 
     const escapeHtml = value => String(value ?? "").replace(/[&<>'"]/g, char => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;"
@@ -71,6 +75,7 @@
 
     function renderSession() {
         document.querySelector("#admin-nav").hidden = state.user?.role !== "ADMIN";
+        document.querySelector("#leaderboard-nav").hidden = state.user?.role !== "ADMIN";
         if (!state.user && authStatus !== "ready") {
             sessionActions.textContent = authStatus === "checking" ? "Đang kiểm tra đăng nhập…" : "Chưa kiểm tra được phiên đăng nhập";
             return;
@@ -349,6 +354,7 @@
 
     function adminViewMarkup(alias) {
         return `<section class="admin-page"><div class="page-heading"><div><p class="eyebrow">Access control · admin</p><h1>Duyệt tài khoản và quản lý đề.</h1></div><p class="lede">Tài khoản chưa được duyệt không thể đăng nhập hoặc gọi API ngân hàng đề.</p></div>
+            <p class="admin-shortcuts"><a class="button button-secondary" href="#/leaderboards/practice">BXH luyện tập và contest</a><a class="button button-secondary" href="#/login-sessions">Kiểm soát đăng nhập</a></p>
             <details class="admin-exam-builder"><summary>Phê duyệt tài khoản</summary><div class="admin-user-panel"><label for="admin-user-status">Trạng thái</label><select id="admin-user-status"><option value="PENDING">Chờ duyệt</option><option value="ACTIVE">Đang hoạt động</option><option value="DISABLED">Đã vô hiệu hóa</option><option value="">Tất cả</option></select><div id="admin-user-list" class="question-list"><div class="boot-state"><span class="packet-loader"></span></div></div></div></details>
             <details class="admin-exam-builder" open><summary id="exam-builder-title">Tạo contest</summary><form id="exam-template-form" class="form-panel exam-template-form"><input name="templateId" type="hidden"><div class="exam-basics"><div class="field"><label>Mã contest</label><input name="code" pattern="[A-Za-z0-9_-]{3,40}" required></div><div class="field"><label>Tên contest</label><input name="title" maxlength="200" required></div><div class="field"><label>Thời lượng (phút)</label><input name="durationMinutes" type="number" min="1" max="240" value="60" required></div><div class="field"><label>Điểm mỗi câu</label><input name="pointsEach" type="number" min="1" max="100" value="10" required></div><div class="field"><label>Chính sách xem lại</label><select name="reviewPolicy"><option value="AFTER_FINISH">Sau khi nộp bài</option><option value="AFTER_DEADLINE">Sau khi hết giờ</option><option value="NONE">Không cho xem lại</option></select></div></div><fieldset class="exam-mode"><legend>Cách chọn câu hỏi</legend><div class="exam-mode-options"><label><input type="radio" name="selectionMode" value="MANUAL" checked><span><b>Chọn câu hỏi</b><small>Nhập alias theo thứ tự mong muốn</small></span></label><label><input type="radio" name="selectionMode" value="RANDOM"><span><b>Random theo người thi</b><small>5 câu, mỗi người có thể nhận đề khác</small></span></label></div></fieldset><section class="exam-mode-panel" data-exam-mode-panel="MANUAL"><div class="field"><label for="exam-aliases">Alias, mỗi dòng một mã</label><textarea id="exam-aliases" name="aliases" rows="5" required></textarea></div></section><section class="exam-mode-panel" data-exam-mode-panel="RANDOM" hidden><div class="random-exam-intro"><b>Thiết lập 5 vị trí câu hỏi</b><span>Để trống một vị trí để random từ toàn bộ ngân hàng. Câu hỏi không lặp lại trong cùng lượt thi.</span></div><div class="random-exam-slots">${randomExamSlotsMarkup()}</div></section><div class="form-actions"><button class="button button-primary" type="submit" id="save-exam-template">Tạo contest</button><button class="button button-quiet" type="button" id="cancel-exam-edit" hidden>Hủy chỉnh sửa</button></div></form></details>
             <details class="admin-exam-builder" open><summary>Contest đang hoạt động</summary><div id="admin-exam-list" class="admin-exam-list"><div class="boot-state"><span class="packet-loader"></span></div></div></details>
@@ -384,7 +390,7 @@
                 const approve = user.status !== "ACTIVE";
                 const action = approve ? "approve" : "disable";
                 const label = approve ? "Duyệt tài khoản" : "Vô hiệu hóa";
-                return `<article class="admin-user-row"><div><b>${escapeHtml(user.displayName)}</b><code>${escapeHtml(user.studentCode)}</code><small>Đăng ký ${escapeHtml(new Date(user.createdAt).toLocaleString("vi-VN"))}</small></div><span class="state-tag">${escapeHtml(user.status)}</span><button class="button ${approve ? "button-primary" : "button-danger"}" data-review-user="${escapeHtml(user.id)}" data-review-action="${action}" data-review-code="${escapeHtml(user.studentCode)}">${label}</button></article>`;
+                return `<article class="admin-user-row"><div><b>${escapeHtml(user.displayName)}</b><code>${escapeHtml(user.studentCode)}</code><small>Đăng ký ${escapeHtml(new Date(user.createdAt).toLocaleString("vi-VN"))}</small><a href="#/login-sessions/users/${encodeURIComponent(user.id)}">Xem phiên đăng nhập</a></div><span class="state-tag">${escapeHtml(user.status)}</span><button class="button ${approve ? "button-primary" : "button-danger"}" data-review-user="${escapeHtml(user.id)}" data-review-action="${action}" data-review-code="${escapeHtml(user.studentCode)}">${label}</button></article>`;
             }).join("");
             target.querySelectorAll("[data-review-user]").forEach(button => {
                 button.onclick = () => reviewAdminUser(button);
@@ -658,6 +664,133 @@
         main.innerHTML = `<section class="empty-state"><p class="eyebrow">Không hoàn tất đường truyền</p><h1>${escapeHtml(title)}</h1><p>${escapeHtml(message)}</p><a class="button button-primary" href="#/catalog">Về danh sách bài</a></section>`;
     }
 
+    const leaderboardDate = value => value ? new Date(value).toLocaleString("vi-VN") : "—";
+    const leaderboardRate = user => user.submissions ? `${(100 * user.acceptedSubmissions / user.submissions).toFixed(1)}%` : "—";
+    const leaderboardTime = seconds => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
+    function leaderboardPager(page) {
+        const totalPages = Math.ceil(page.totalElements / page.size);
+        return `<nav class="leaderboard-pagination" aria-label="Phân trang bảng xếp hạng"><span>${page.totalElements} kết quả · Trang ${page.page + 1}/${Math.max(1, totalPages)}</span><div><button class="button button-quiet" data-leaderboard-page="${page.page - 1}" ${page.page <= 0 ? "disabled" : ""}>Trước</button><button class="button button-quiet" data-leaderboard-page="${page.page + 1}" ${page.page + 1 >= totalPages ? "disabled" : ""}>Sau</button></div></nav>`;
+    }
+    function bindLeaderboardPager(target, callback) {
+        target.querySelectorAll("[data-leaderboard-page]").forEach(button => button.onclick = () => callback(Number(button.dataset.leaderboardPage)));
+    }
+    function practiceBoardMarkup(board) {
+        if (!board.content.length) return `<div class="empty-state"><h2>Chưa có kết quả</h2><p>Không có sinh viên khớp bộ lọc.</p></div>${leaderboardPager(board)}`;
+        return `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><caption>BXH luyện tập — bấm vào sinh viên để xem thống kê</caption><thead><tr><th scope="col">Hạng</th><th scope="col">Sinh viên</th><th scope="col">Bài AC</th><th scope="col">Bài đã thử</th><th scope="col">Lượt chấm</th><th scope="col">Tỷ lệ AC</th><th scope="col">AC gần nhất</th></tr></thead><tbody>${board.content.map(user => `<tr><td class="leaderboard-rank">${user.rank}</td><th scope="row"><a class="leaderboard-user" href="#/leaderboards/users/${encodeURIComponent(user.userId)}"><b>${escapeHtml(user.displayName)}</b><small>${escapeHtml(user.studentCode)}</small></a></th><td class="leaderboard-solved">${user.solvedCount}</td><td>${user.attemptedCount}</td><td>${user.submissions}</td><td>${leaderboardRate(user)}</td><td>${escapeHtml(leaderboardDate(user.lastAcceptedAt))}</td></tr>`).join("")}</tbody></table></div>${leaderboardPager(board)}`;
+    }
+    function contestBoardMarkup(board) {
+        const page = board.standings;
+        if (!page.content.length) return `<div class="empty-state"><h2>Chưa có người thi</h2><p>Contest chưa có người tham gia khớp bộ lọc.</p></div>${leaderboardPager(page)}`;
+        const positions = [...new Set(page.content.flatMap(row => row.problems.map(problem => problem.position)))].sort((a, b) => a - b);
+        const states = { ACTIVE: "Đang thi", FINISHED: "Đã kết thúc", EXPIRED: "Hết giờ" };
+        return `<p class="leaderboard-note">${escapeHtml(board.contest.title)} · ${board.contest.participantCount} sinh viên${board.contest.active ? "" : " · Đã lưu trữ"}</p><div class="leaderboard-table-wrap"><table class="leaderboard-table"><caption>BXH contest — lượt tốt nhất của mỗi sinh viên</caption><thead><tr><th scope="col">Hạng</th><th scope="col">Sinh viên</th><th scope="col">Điểm</th><th scope="col">AC</th><th scope="col">Phạt (phút:giây)</th>${positions.map(position => `<th scope="col">Câu ${position}</th>`).join("")}<th scope="col">Trạng thái</th></tr></thead><tbody>${page.content.map(user => `<tr><td class="leaderboard-rank">${user.rank}</td><th scope="row"><b>${escapeHtml(user.displayName)}</b><small class="leaderboard-student-code">${escapeHtml(user.studentCode)}</small></th><td class="leaderboard-solved">${user.score}/${user.totalPoints}</td><td>${user.solvedCount}</td><td>${leaderboardTime(user.penaltySeconds)}</td>${positions.map(position => {
+            const problem = user.problems.find(item => item.position === position);
+            if (!problem) return "<td>—</td>";
+            const title = `${problem.alias} · ${problem.title} · ${problem.points} điểm · ${problem.submissions} lượt chấm`;
+            return `<td title="${escapeHtml(title)}"><span class="leaderboard-problem ${problem.acceptedAt ? "is-accepted" : problem.submissions ? "is-wrong" : ""}">${problem.acceptedAt ? `AC${problem.wrongAttempts ? ` (+${problem.wrongAttempts})` : ""}` : problem.submissions ? `−${problem.submissions}` : "—"}</span><small class="leaderboard-problem-alias">${escapeHtml(problem.alias)}</small></td>`;
+        }).join("")}<td>${escapeHtml(states[user.state] || user.state)}</td></tr>`).join("")}</tbody></table></div>${leaderboardPager(page)}`;
+    }
+
+    async function leaderboardView(mode = "practice", id = "") {
+        setActiveNav("leaderboards");
+        if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Chỉ quản trị viên được xem bảng xếp hạng và thống kê sinh viên."); return; }
+        if (mode === "users" && id) { await practiceUserStatsView(id); return; }
+        mode = mode === "contests" ? "contests" : "practice";
+        const filter = leaderboardFilters[mode];
+        if (mode === "contests" && id && id !== filter.contestId) { filter.contestId = id; filter.page = 0; }
+        const requestId = ++leaderboardRequestId;
+        main.innerHTML = `<section class="leaderboard-page"><div class="page-heading"><div><p class="eyebrow">Admin only</p><h1>Bảng xếp hạng</h1></div><button class="button button-secondary" id="leaderboard-refresh">Làm mới</button></div><nav class="leaderboard-tabs" aria-label="Loại bảng xếp hạng"><a href="#/leaderboards/practice" ${mode === "practice" ? 'aria-current="page"' : ""}>Luyện tập</a><a href="#/leaderboards/contests" ${mode === "contests" ? 'aria-current="page"' : ""}>Contest</a></nav><p class="leaderboard-note">${mode === "practice" ? "Mỗi bài AC được tính một lần qua tất cả version. Bằng số bài, ưu tiên ít lượt chấm hơn. Chỉ tính luyện tập, không tính contest hoặc lỗi server." : "Xếp theo điểm giảm dần, rồi tổng thời gian phạt tăng dần. Mỗi lần sai trước AC cộng 20 phút; chỉ câu AC mới cộng phạt. Lấy lượt thi tốt nhất của mỗi sinh viên, không tính bài nộp sau khi kết thúc hoặc hết giờ."}</p>${mode === "contests" ? '<div class="field"><label for="leaderboard-contest">Chọn contest</label><select id="leaderboard-contest" disabled><option>Đang tải contest…</option></select></div>' : ""}<form class="catalog-toolbar" id="leaderboard-search"><input class="search-input" name="keyword" aria-label="Tìm sinh viên" placeholder="Tìm mã sinh viên hoặc tên" maxlength="100" value="${escapeHtml(filter.keyword)}"><button class="button button-primary">Tìm kiếm</button></form><div id="leaderboard-content"><div class="communication-loading">Đang tải bảng xếp hạng…</div></div></section>`;
+        const target = document.querySelector("#leaderboard-content");
+        document.querySelector("#leaderboard-refresh").onclick = () => leaderboardView(mode, mode === "contests" ? filter.contestId : "");
+        document.querySelector("#leaderboard-search").onsubmit = event => { event.preventDefault(); filter.keyword = new FormData(event.currentTarget).get("keyword").trim(); filter.page = 0; leaderboardView(mode, mode === "contests" ? filter.contestId : ""); };
+        try {
+            const params = new URLSearchParams({ page: filter.page, size: 25, keyword: filter.keyword });
+            let board;
+            if (mode === "contests") {
+                const contests = await api("/api/v1/admin/leaderboards/contests");
+                if (requestId !== leaderboardRequestId || state.user?.role !== "ADMIN") return;
+                const select = document.querySelector("#leaderboard-contest");
+                if (!select) return;
+                if (!contests.length) { select.innerHTML = '<option>Chưa có contest</option>'; target.innerHTML = '<div class="empty-state"><h2>Chưa có contest</h2></div>'; return; }
+                if (!contests.some(contest => contest.id === filter.contestId)) filter.contestId = contests[0].id;
+                select.innerHTML = contests.map(contest => `<option value="${escapeHtml(contest.id)}">${escapeHtml(contest.code)} · ${escapeHtml(contest.title)}${contest.active ? "" : " (đã lưu trữ)"}</option>`).join("");
+                select.value = filter.contestId; select.disabled = false;
+                select.onchange = () => { filter.page = 0; location.hash = `#/leaderboards/contests/${encodeURIComponent(select.value)}`; };
+                board = await api(`/api/v1/admin/leaderboards/contests/${encodeURIComponent(filter.contestId)}?${params}`);
+            } else board = await api(`/api/v1/admin/leaderboards/practice?${params}`);
+            if (requestId !== leaderboardRequestId || state.user?.role !== "ADMIN") return;
+            target.innerHTML = mode === "practice" ? practiceBoardMarkup(board) : contestBoardMarkup(board);
+            bindLeaderboardPager(target, page => { filter.page = page; leaderboardView(mode, mode === "contests" ? filter.contestId : ""); });
+        } catch (error) { if (requestId === leaderboardRequestId) target.innerHTML = `<div class="empty-state"><h2>Không tải được bảng xếp hạng</h2><p>${escapeHtml(error.message)}</p></div>`; }
+    }
+
+    async function practiceUserStatsView(userId, page = 0) {
+        if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Chỉ quản trị viên được xem thống kê sinh viên."); return; }
+        const requestId = ++leaderboardRequestId;
+        main.innerHTML = `<section class="leaderboard-page"><div class="page-heading"><div><p class="eyebrow">Admin · Thống kê luyện tập</p><h1>Thống kê sinh viên</h1></div><a class="button button-quiet" href="#/leaderboards/practice">← BXH luyện tập</a></div><div id="leaderboard-user-stats"><div class="communication-loading">Đang tải thống kê…</div></div></section>`;
+        const target = document.querySelector("#leaderboard-user-stats");
+        try {
+            const stats = await api(`/api/v1/admin/leaderboards/practice/users/${encodeURIComponent(userId)}?page=${page}&size=25`);
+            if (requestId !== leaderboardRequestId || state.user?.role !== "ADMIN") return;
+            const user = stats.user;
+            const breakdown = (title, values) => `<section class="leaderboard-breakdown"><h3>${title}</h3>${values.length ? `<dl>${values.map(item => `<div><dt>${escapeHtml(item.label)}</dt><dd>${item.solvedCount} bài</dd></div>`).join("")}</dl>` : '<p>Chưa có bài AC.</p>'}</section>`;
+            target.innerHTML = `<h2>${escapeHtml(user.displayName)} <small>${escapeHtml(user.studentCode)}</small></h2><div class="leaderboard-metrics"><div><b>#${user.rank}</b><span>Hạng luyện tập</span></div><div><b>${user.solvedCount}</b><span>Bài đã AC</span></div><div><b>${user.attemptedCount}</b><span>Bài đã thử</span></div><div><b>${user.submissions}</b><span>Lượt chấm</span></div><div><b>${leaderboardRate(user)}</b><span>Tỷ lệ lượt AC</span></div></div><div class="leaderboard-breakdowns">${breakdown("Theo giao thức", stats.protocols)}${breakdown("Theo độ khó", stats.levels)}</div><h3>Bài luyện tập đã Accepted (${user.solvedCount})</h3>${stats.solvedQuestions.content.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><caption>Danh sách bài đã làm được, mỗi bài xuất hiện một lần</caption><thead><tr><th scope="col">Mã bài</th><th scope="col">Tên bài</th><th scope="col">Giao thức</th><th scope="col">Độ khó</th><th scope="col">Lượt chấm</th><th scope="col">AC đầu tiên</th><th scope="col">AC gần nhất</th></tr></thead><tbody>${stats.solvedQuestions.content.map(question => `<tr><th scope="row"><a href="#/questions/${encodeURIComponent(question.alias)}">${escapeHtml(question.alias)}</a></th><td>${escapeHtml(question.title)}</td><td>${escapeHtml(question.protocolType)}</td><td>${escapeHtml(question.level)}</td><td>${question.submissions}</td><td>${escapeHtml(leaderboardDate(question.firstAcceptedAt))}</td><td>${escapeHtml(leaderboardDate(question.lastAcceptedAt))}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty-state"><p>Chưa có bài luyện tập Accepted ở trang này.</p></div>'}${leaderboardPager(stats.solvedQuestions)}`;
+            bindLeaderboardPager(target, nextPage => practiceUserStatsView(userId, nextPage));
+        } catch (error) { if (requestId === leaderboardRequestId) target.innerHTML = `<div class="empty-state"><h2>Không tải được thống kê</h2><p>${escapeHtml(error.message)}</p></div>`; }
+    }
+
+    function loginAccountMetrics(account, windowSeconds) {
+        return `<div class="leaderboard-metrics"><div><b>${account.activeSessions}</b><span>Phiên còn hạn</span></div><div><b>${account.activeBrowsers}</b><span>Trình duyệt đã nhận diện</span></div><div><b>${account.recentBrowsers}</b><span>Trình duyệt hoạt động ${Math.round(windowSeconds / 60)} phút gần đây</span></div><div><b>${account.distinctIps}</b><span>IP khác nhau ở các phiên còn hạn</span></div></div>`;
+    }
+    function loginAlert(account) {
+        if (account.recentBrowsers > 1) return '<span class="login-alert">Nhiều trình duyệt vừa hoạt động</span>';
+        if (account.activeSessions > 1) return '<span class="state-tag">Nhiều phiên còn hạn</span>';
+        return '<span class="state-tag">Không thấy nhiều phiên</span>';
+    }
+    async function loginSessionsView(userId = "", page = null) {
+        setActiveNav("admin");
+        if (state.user?.role !== "ADMIN") { errorView("Không có quyền truy cập", "Chỉ admin được xem và thu hồi phiên đăng nhập."); return; }
+        const requestId = ++loginSessionsRequestId;
+        const isDetail = Boolean(userId);
+        const currentPage = page ?? (isDetail ? 0 : loginSessionsFilters.page);
+        main.innerHTML = `<section class="leaderboard-page"><div class="page-heading"><div><p class="eyebrow">Admin · Bảo mật tài khoản</p><h1>Kiểm soát đăng nhập</h1></div><button class="button button-secondary" id="login-sessions-refresh">Làm mới</button></div><p class="leaderboard-note">Phiên còn hạn không có nghĩa là đang online. Cookie trình duyệt, IP và User-Agent chỉ là dấu hiệu; nhiều trình duyệt không chứng minh có nhiều máy. VPN, mạng dùng chung hoặc đổi trình duyệt có thể làm các dấu hiệu thay đổi.</p>${isDetail ? '<p><a class="button button-quiet" href="#/login-sessions">← Danh sách tài khoản</a></p>' : `<form class="catalog-toolbar" id="login-sessions-search"><input class="search-input" name="keyword" aria-label="Tìm tài khoản" placeholder="Tên hoặc mã sinh viên" maxlength="100" value="${escapeHtml(loginSessionsFilters.keyword)}"><label class="login-multiple-filter"><input type="checkbox" name="onlyMultiple" ${loginSessionsFilters.onlyMultiple ? "checked" : ""}> Chỉ tài khoản nhiều phiên còn hạn</label><button class="button button-primary">Lọc</button></form>`}<div id="login-sessions-content"><div class="communication-loading">Đang tải phiên đăng nhập…</div></div></section>`;
+        const target = document.querySelector("#login-sessions-content");
+        document.querySelector("#login-sessions-refresh").onclick = () => loginSessionsView(userId, currentPage);
+        if (!isDetail) document.querySelector("#login-sessions-search").onsubmit = event => {
+            event.preventDefault(); const form = new FormData(event.currentTarget);
+            loginSessionsFilters.keyword = form.get("keyword").trim(); loginSessionsFilters.onlyMultiple = form.has("onlyMultiple"); loginSessionsFilters.page = 0; loginSessionsView();
+        };
+        try {
+            const path = isDetail ? `/api/v1/admin/login-sessions/users/${encodeURIComponent(userId)}?page=${currentPage}&size=25`
+                    : `/api/v1/admin/login-sessions?${new URLSearchParams({ page: currentPage, size: 25, keyword: loginSessionsFilters.keyword, onlyMultiple: loginSessionsFilters.onlyMultiple })}`;
+            const result = await api(path);
+            if (requestId !== loginSessionsRequestId || state.user?.role !== "ADMIN") return;
+            if (!isDetail) {
+                target.innerHTML = `<p class="leaderboard-note">Hoạt động gần đây: ${Math.round(result.recentWindowSeconds / 60)} phút. Bấm vào tài khoản để xem chi tiết; tài khoản chưa đăng nhập sẽ có 0 phiên.</p>${result.content.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><caption>Tài khoản và phiên đăng nhập</caption><thead><tr><th scope="col">Tài khoản</th><th scope="col">Phiên còn hạn</th><th scope="col">Trình duyệt gần đây</th><th scope="col">IP</th><th scope="col">Hoạt động gần nhất</th><th scope="col">Dấu hiệu</th></tr></thead><tbody>${result.content.map(account => `<tr><th scope="row"><a class="leaderboard-user" href="#/login-sessions/users/${encodeURIComponent(account.userId)}"><b>${escapeHtml(account.displayName)}</b><small>${escapeHtml(account.studentCode)} · ${escapeHtml(account.role)} · ${escapeHtml(account.accountStatus)}</small></a></th><td>${account.activeSessions}${account.unknownBrowsers ? `<small class="leaderboard-student-code">${account.unknownBrowsers} phiên chưa ghi nhận trình duyệt</small>` : ""}</td><td>${account.recentBrowsers}</td><td>${account.distinctIps}</td><td>${escapeHtml(leaderboardDate(account.lastSeenAt))}</td><td>${loginAlert(account)}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty-state"><p>Không có tài khoản khớp bộ lọc.</p></div>'}${leaderboardPager(result)}`;
+                bindLeaderboardPager(target, next => { loginSessionsFilters.page = next; loginSessionsView(); });
+            } else {
+                const account = result.account, sessions = result.sessions;
+                const names = { ACTIVE: "Còn hạn", LOGOUT: "Đã đăng xuất", REVOKED: "Admin thu hồi", REPLACED: "Đăng nhập lại cùng trình duyệt", EXPIRED: "Hết hạn", SESSION_ENDED: "Phiên không còn", ACCOUNT_DISABLED: "Tài khoản bị vô hiệu hóa" };
+                target.innerHTML = `<h2>${escapeHtml(account.displayName)} <small>${escapeHtml(account.studentCode)}</small></h2>${loginAlert(account)}${loginAccountMetrics(account, sessions.recentWindowSeconds)}<p class="leaderboard-note">Phiên trước khi bật theo dõi vẫn được giữ đăng nhập; thông tin trình duyệt/IP sẽ bổ sung khi phiên hoạt động trở lại. Lịch sử được giữ mặc định 90 ngày sau khi phiên kết thúc.</p><p><button class="button button-danger" id="revoke-all-logins" ${account.activeSessions ? "" : "disabled"}>Thu hồi tất cả phiên của tài khoản</button></p>${sessions.content.length ? `<div class="leaderboard-table-wrap"><table class="leaderboard-table"><caption>Phiên đăng nhập — IP và trình duyệt do server ghi nhận</caption><thead><tr><th scope="col">Trình duyệt</th><th scope="col">IP đầu / gần nhất</th><th scope="col">Bắt đầu phiên</th><th scope="col">Hoạt động gần nhất</th><th scope="col">Hết hạn</th><th scope="col">Trạng thái</th><th scope="col">Thao tác</th></tr></thead><tbody>${sessions.content.map(session => `<tr><th scope="row"><b>${escapeHtml(session.clientLabel)}</b><small class="leaderboard-student-code">${session.browserReference ? `Trình duyệt #${escapeHtml(session.browserReference)}` : "Chưa nhận diện"}${session.current ? " · Phiên admin hiện tại" : ""}</small><details class="login-client-details"><summary>User-Agent / thông tin ghi nhận</summary><p>${escapeHtml(session.userAgent || "Chưa ghi nhận")}</p><p>Ghi nhận từ ${escapeHtml(leaderboardDate(session.observedAt))}</p></details></th><td><code>${escapeHtml(session.firstIp || "Chưa ghi nhận")}</code><br><code>${escapeHtml(session.lastIp || "Chưa ghi nhận")}</code></td><td>${escapeHtml(leaderboardDate(session.loginAt))}</td><td>${escapeHtml(leaderboardDate(session.lastSeenAt))}</td><td>${escapeHtml(leaderboardDate(session.expiresAt))}</td><td>${escapeHtml(names[session.state] || session.state)}${session.endedAt ? `<small class="leaderboard-student-code">${escapeHtml(leaderboardDate(session.endedAt))}</small>` : ""}</td><td>${session.state === "ACTIVE" ? `<button class="button button-danger" data-revoke-login="${escapeHtml(session.id)}" data-current-login="${Boolean(session.current)}">Thu hồi</button>` : "—"}</td></tr>`).join("")}</tbody></table></div>` : '<div class="empty-state"><p>Chưa có phiên đăng nhập được ghi nhận.</p></div>'}${leaderboardPager(sessions)}`;
+                bindLeaderboardPager(target, next => loginSessionsView(userId, next));
+                document.querySelector("#revoke-all-logins").onclick = () => revokeLoginSession(userId, null, account.userId === state.user.id, currentPage);
+                target.querySelectorAll("[data-revoke-login]").forEach(button => button.onclick = () => revokeLoginSession(userId, button.dataset.revokeLogin, button.dataset.currentLogin === "true", currentPage));
+            }
+        } catch (error) { if (requestId === loginSessionsRequestId) target.innerHTML = `<div class="empty-state"><h2>Không tải được phiên đăng nhập</h2><p>${escapeHtml(error.message)}</p></div>`; }
+    }
+    async function revokeLoginSession(userId, sessionId, current, page) {
+        if (state.user?.role !== "ADMIN") return;
+        const prompt = `${sessionId ? "Thu hồi phiên đăng nhập này?" : "Thu hồi tất cả phiên còn hạn của tài khoản này?"}${current ? " Thao tác này có thể đăng xuất cả phiên admin bạn đang dùng." : ""}`;
+        if (!window.confirm(prompt)) return;
+        try {
+            await api(sessionId ? `/api/v1/admin/login-sessions/${encodeURIComponent(sessionId)}` : `/api/v1/admin/login-sessions/users/${encodeURIComponent(userId)}`, { method: "DELETE" });
+            toast("Đã thu hồi phiên đăng nhập");
+            if (current) { state.user = null; state.csrf = null; state.examAccess = {}; renderSession(); location.hash = "#/login"; }
+            else await loginSessionsView(userId, page);
+        } catch (error) { toast(error.message, "error"); }
+    }
+
     async function render() {
         clearTimeout(pollTimer);
         if (authStatus !== "ready") {
@@ -665,7 +798,9 @@
             document.querySelector("#retry-session").onclick = initialize;
             return;
         }
-        const [section, id] = route();
+        const [section, id, detailId] = route();
+        if (section !== "leaderboards") leaderboardRequestId++;
+        if (section !== "login-sessions") loginSessionsRequestId++;
         if (section === "home") homeView();
         else if (section === "login" || section === "register") authView(section);
         else if (section === "questions" && id) await questionView(decodeURIComponent(id));
@@ -673,6 +808,8 @@
         else if (section === "exams" && id) await examSessionView(id);
         else if (section === "exams") await examsView();
         else if (section === "admin") await adminView(id ? decodeURIComponent(id) : "");
+        else if (section === "leaderboards") await leaderboardView(id || "practice", detailId ? decodeURIComponent(detailId) : "");
+        else if (section === "login-sessions") await loginSessionsView(id === "users" && detailId ? decodeURIComponent(detailId) : "");
         else await catalogView();
         main.focus({ preventScroll: true });
     }

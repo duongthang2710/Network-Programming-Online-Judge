@@ -45,6 +45,91 @@ Phê duyệt tài khoản** để duyệt hoặc vô hiệu hóa người dùng.
 `POST /api/v1/admin/users/{id}/disable`. Mọi thay đổi trạng thái đều được ghi vào bảng
 audit `account_review_event`; tài khoản vừa bị vô hiệu hóa mất quyền ngay cả khi còn phiên cũ.
 
+### Kiểm soát đăng nhập dành cho admin
+
+Admin mở **Quản trị → Kiểm soát đăng nhập** (`#/login-sessions`), hoặc bấm
+**Xem phiên đăng nhập** ở từng tài khoản. Có tìm kiếm, phân trang, làm mới và bộ lọc
+tài khoản có nhiều phiên còn hạn. Trang chi tiết hiển thị trình duyệt/HĐH, User-Agent,
+IP đầu và gần nhất đã ghi nhận, thời điểm bắt đầu, lần hoạt động gần nhất, hạn phiên và lịch sử kết thúc.
+
+“Phiên còn hạn” lấy trực tiếp từ Spring Session PostgreSQL, không đồng nghĩa đang online.
+“Trình duyệt vừa hoạt động” dùng cửa sổ `LOGIN_RECENT_WINDOW` (mặc định 15 phút).
+Cookie `NPOJ_DEVICE` ngẫu nhiên, HttpOnly, SameSite=Strict phân biệt hồ sơ trình duyệt;
+không fingerprint thiết bị và không phải cookie xác thực. Hai tab cùng phiên không tính là hai máy;
+đăng nhập lại cùng trình duyệt xoay session ID và kết thúc bản ghi cũ. IP, User-Agent và cookie
+đều không chứng minh chắc chắn số máy: VPN, NAT, nhiều trình duyệt trên một máy, chế độ ẩn danh,
+xóa/sao chép cookie hoặc giả User-Agent có thể thay đổi dấu hiệu. Không tự khóa tài khoản hay ép một máy.
+
+Admin có thể thu hồi từng phiên hoặc tất cả phiên còn hạn của một tài khoản; yêu cầu xác nhận
+trước thao tác và cảnh báo nếu bao gồm chính phiên admin hiện tại. API DELETE yêu cầu role ADMIN
+và CSRF. Thu hồi xóa phiên khỏi Spring Session; bản ghi kết thúc còn được kiểm tra trên mỗi request
+để ngăn request đang xử lý khôi phục phiên đã thu hồi. Không trả cookie xác thực hoặc session ID
+thật ra API: nút thu hồi dùng UUID quản trị riêng. Admin thực hiện thao tác được lưu trong lịch sử.
+
+Migration V12 bổ sung thông tin quản lý và nhận diện các phiên PostgreSQL hiện có mà không bắt
+người dùng đăng nhập lại. Phiên cũ chưa biết trình duyệt/IP sẽ được đánh dấu rõ và bổ sung khi
+hoạt động trở lại. Dữ liệu lịch sử kết thúc được giữ mặc định 90 ngày, dọn mỗi giờ; tombstone
+thu hồi không bị xóa nếu phiên tương ứng vẫn còn hạn. Metadata IP/UA cập nhật tối đa mỗi phút
+hoặc ngay khi thay đổi; thời điểm hoạt động hiển thị lấy từ Spring Session. Lỗi theo dõi tạm thời
+trả 503, không hủy phiên. Thời hạn session/cookie vẫn dùng cấu hình 30 ngày hiện tại.
+
+```env
+LOGIN_MONITOR_ENABLED=true
+LOGIN_RECENT_WINDOW=15m
+LOGIN_HISTORY_RETENTION=90d
+LOGIN_TRUSTED_PROXY_CIDRS=127.0.0.0/8,::1/128,172.16.0.0/12
+```
+
+Caddy ghi đè `X-Real-IP` bằng địa chỉ kết nối và loại `Forwarded` do client gửi.
+App chỉ tin `X-Real-IP` từ các proxy thuộc CIDR cấu hình, lấy địa chỉ socket gốc thay vì
+request đã được bọc bởi forwarded-header filter. Không mở trực tiếp app:8080 ra Internet.
+Nếu dùng proxy khác hoặc CDN, cấu hình chuỗi proxy đáng tin tương ứng; không tin header IP tùy ý từ client.
+Không bật tính năng theo dõi ở test dùng database chưa có migration V12.
+
+Các API admin:
+
+```text
+GET    /api/v1/admin/login-sessions?keyword=&onlyMultiple=false&page=0&size=25
+GET    /api/v1/admin/login-sessions/users/{userId}?page=0&size=25
+DELETE /api/v1/admin/login-sessions/{publicSessionId}
+DELETE /api/v1/admin/login-sessions/users/{userId}
+```
+
+### Bảng xếp hạng dành cho admin
+
+Admin mở **Bảng xếp hạng** trên thanh điều hướng (hoặc từ trang Quản trị).
+Sinh viên và khách không được xem cả giao diện lẫn API; toàn bộ endpoint nằm dưới
+`/api/v1/admin/leaderboards/**`, trả `401` cho khách và `403` cho tài khoản không phải admin.
+
+- **Luyện tập** (`#/leaderboards/practice`): xếp theo số bài AC khác nhau giảm dần,
+  rồi số lượt chấm tăng dần. Mỗi bài chỉ tính một lần qua mọi version; các chỉ số giống nhau
+  được đồng hạng. Chỉ xếp tài khoản sinh viên đã duyệt/đã vô hiệu hóa, không xếp admin hoặc
+  tài khoản đang chờ duyệt. Không tính attempt đang chạy, lỗi `SERVER_ERROR` hay attempt contest.
+  Lịch sử trước khi có qCode ổn định được tính nếu không gắn với một lượt thi.
+- Bấm tên/mã sinh viên để xem số bài AC, số bài đã thử, tổng lượt chấm, tỷ lệ lượt AC,
+  phân bố bài AC theo giao thức/độ khó và danh sách bài đã AC (kèm lần AC đầu/cuối).
+- **Contest** (`#/leaderboards/contests`): chọn contest đang hoạt động hoặc đã lưu trữ.
+  Mỗi sinh viên có một dòng, lấy lượt thi có điểm cao nhất; bằng điểm chọn lượt có thời gian
+  phạt thấp hơn, rồi lượt bắt đầu sớm hơn. Điểm lấy từ snapshot từng câu của lượt thi.
+  Thời gian phạt bằng tổng số giây từ lúc bắt đầu đến lần AC đầu tiên của từng câu đã AC,
+  cộng 20 phút cho mỗi lần sai trước AC; câu chưa AC không cộng phạt. Không tính lỗi server,
+  lượt nộp trước lúc bắt đầu hoặc sau lúc kết thúc/hết giờ. Hiển thị kết quả từng vị trí câu hỏi
+  và alias riêng của người thi, kể cả contest random. Người có cùng điểm và phạt được đồng hạng.
+
+Hai BXH có tìm kiếm tên/mã sinh viên, phân trang và nút làm mới; tìm kiếm không làm đổi
+thứ hạng toàn cục. Dữ liệu được tổng hợp từ lịch sử hiện có, không cần chạy chấm lại.
+Migration V11 thêm chỉ mục hỗ trợ các truy vấn. Các API GET:
+
+```text
+/api/v1/admin/leaderboards/practice?page=0&size=25&keyword=
+/api/v1/admin/leaderboards/practice/users/{userId}?page=0&size=25
+/api/v1/admin/leaderboards/contests
+/api/v1/admin/leaderboards/contests/{contestId}?page=0&size=25&keyword=
+```
+
+`size` từ 1 đến 100; API không trả qCode, đáp án chuẩn hoặc nội dung bài nộp của sinh viên.
+Kiểm thử giao diện: `node --test src/test/js/session.test.cjs src/test/js/leaderboard.test.cjs`.
+
 Toàn bộ 239 câu được publish trong catalog nội bộ, nhưng danh sách và nội dung câu hỏi đều
 yêu cầu session của tài khoản `ACTIVE`; truy cập ẩn danh nhận `401`. Response API không được
 cache. File ngân hàng nguồn vẫn nằm ngoài Git và Docker image.

@@ -11,16 +11,19 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import vn.edu.ptit.npoj.domain.user.UserAccountRepository;
 import vn.edu.ptit.npoj.domain.user.UserStatus;
+import org.springframework.beans.factory.ObjectProvider;
 
 @Component
 public class ActiveAccountFilter extends OncePerRequestFilter {
 
     private final UserAccountRepository repository;
     private final SecurityErrorWriter errorWriter;
+    private final ObjectProvider<LoginSessionTracker> loginTracker;
 
-    public ActiveAccountFilter(UserAccountRepository repository, SecurityErrorWriter errorWriter) {
+    public ActiveAccountFilter(UserAccountRepository repository, SecurityErrorWriter errorWriter, ObjectProvider<LoginSessionTracker> loginTracker) {
         this.repository = repository;
         this.errorWriter = errorWriter;
+        this.loginTracker = loginTracker;
     }
 
     @Override
@@ -67,6 +70,23 @@ public class ActiveAccountFilter extends OncePerRequestFilter {
                         request.getRequestURI()
                 );
                 return;
+            }
+            var tracker = loginTracker.getIfAvailable();
+            if (tracker != null) {
+                try {
+                    if (!tracker.observe(request, response, principal)) {
+                        SecurityContextHolder.clearContext();
+                        var session = request.getSession(false);
+                        if (session != null) session.invalidate();
+                        errorWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED, "AUTHENTICATION_REQUIRED",
+                                "This login session has been revoked", request.getRequestURI());
+                        return;
+                    }
+                } catch (RuntimeException unavailable) {
+                    errorWriter.write(response, HttpServletResponse.SC_SERVICE_UNAVAILABLE, "LOGIN_STATUS_UNAVAILABLE",
+                            "Login session status is temporarily unavailable", request.getRequestURI());
+                    return;
+                }
             }
         }
         filterChain.doFilter(request, response);

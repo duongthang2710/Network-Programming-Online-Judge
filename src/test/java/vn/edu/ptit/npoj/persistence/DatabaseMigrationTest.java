@@ -75,6 +75,7 @@ class DatabaseMigrationTest {
                     "api_rate_limit_bucket",
                     "spring_session",
                     "spring_session_attributes",
+                    "account_login_session",
                     "flyway_schema_history"
             ));
         }

@@ -36,7 +36,8 @@ class ActiveAccountFilterTest {
         when(repository.findById(userId)).thenReturn(Optional.of(account(userId, UserStatus.DISABLED)));
         var filter = new ActiveAccountFilter(
                 repository,
-                new SecurityErrorWriter(JsonMapper.builder().build(), Clock.systemUTC())
+                new SecurityErrorWriter(JsonMapper.builder().build(), Clock.systemUTC()),
+                new org.springframework.beans.factory.support.StaticListableBeanFactory().getBeanProvider(LoginSessionTracker.class)
         );
         var principal = JudgePrincipal.from(account(userId, UserStatus.ACTIVE));
         SecurityContextHolder.getContext().setAuthentication(

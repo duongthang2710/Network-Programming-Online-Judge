@@ -94,6 +94,7 @@ class PersistentLoginSessionTest {
                         "--spring.datasource.url=" + dbUrl, "--spring.datasource.username=sa",
                         "--spring.datasource.password=", "--spring.flyway.enabled=false",
                         "--spring.session.jdbc.initialize-schema=never", "--server.servlet.session.cookie.secure=false",
+                        "--app.login-monitor.enabled=false",
                         "--app.network.enabled=false", "--app.grpc.enabled=false", "--app.rate-limit.enabled=false",
                         "--app.question-bank.required=false", "--app.question-bank.import-on-startup=false",
                         "--app.question-coverage.required=false", "--app.question-coverage.load-on-startup=false",

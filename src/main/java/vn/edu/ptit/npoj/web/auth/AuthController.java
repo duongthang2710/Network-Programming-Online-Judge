@@ -21,6 +21,8 @@ import vn.edu.ptit.npoj.application.user.RegisterUserCommand;
 import vn.edu.ptit.npoj.application.user.UserRegistrationService;
 import vn.edu.ptit.npoj.security.JudgePrincipal;
 import vn.edu.ptit.npoj.web.error.ApiException;
+import org.springframework.beans.factory.ObjectProvider;
+import vn.edu.ptit.npoj.security.LoginSessionTracker;
 
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -29,15 +31,18 @@ public class AuthController {
     private final UserRegistrationService registrationService;
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final ObjectProvider<LoginSessionTracker> loginTracker;
 
     public AuthController(
             UserRegistrationService registrationService,
             AuthenticationManager authenticationManager,
-            SecurityContextRepository securityContextRepository
+            SecurityContextRepository securityContextRepository,
+            ObjectProvider<LoginSessionTracker> loginTracker
     ) {
         this.registrationService = registrationService;
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.loginTracker = loginTracker;
     }
 
     @PostMapping("/register")
@@ -61,6 +66,8 @@ public class AuthController {
                     )
             );
             var context = SecurityContextHolder.createEmptyContext();
+            var tracker = loginTracker.getIfAvailable();
+            if (tracker != null) tracker.authenticated(servletRequest, servletResponse, (JudgePrincipal) authentication.getPrincipal());
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
             securityContextRepository.saveContext(context, servletRequest, servletResponse);

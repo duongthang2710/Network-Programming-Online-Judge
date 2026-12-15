@@ -17,9 +17,12 @@ import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import vn.edu.ptit.npoj.security.SecurityErrorWriter;
 import vn.edu.ptit.npoj.security.ActiveAccountFilter;
+import org.springframework.beans.factory.ObjectProvider;
+import vn.edu.ptit.npoj.security.LoginSessionTracker;
 
 @Configuration(proxyBeanMethods = false)
 public class SecurityConfiguration {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(SecurityConfiguration.class);
 
     private static final String[] REST_JUDGE_ENDPOINTS = {
             "/api/judge/websocket",
@@ -61,7 +64,8 @@ public class SecurityConfiguration {
             HttpSecurity http,
             SecurityContextRepository securityContextRepository,
             SecurityErrorWriter errorWriter,
-            ActiveAccountFilter activeAccountFilter
+            ActiveAccountFilter activeAccountFilter,
+            ObjectProvider<LoginSessionTracker> loginTracker
     ) throws Exception {
         var csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
 
@@ -105,6 +109,13 @@ public class SecurityConfiguration {
                 .addFilterBefore(activeAccountFilter, AuthorizationFilter.class)
                 .logout(logout -> logout
                         .logoutUrl("/api/v1/auth/logout")
+                        .addLogoutHandler((request, response, authentication) -> {
+                            var tracker = loginTracker.getIfAvailable();
+                            if (tracker != null) {
+                                try { tracker.logout(request); }
+                                catch (RuntimeException unavailable) { log.warn("Could not record login audit during logout"); }
+                            }
+                        })
                         .logoutSuccessHandler((request, response, authentication) ->
                                 response.setStatus(HttpServletResponse.SC_NO_CONTENT)));
 

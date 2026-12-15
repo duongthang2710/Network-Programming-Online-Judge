@@ -33,7 +33,7 @@ jobs:
           node-version: '22'
 
       - name: Verify browser session handling
-        run: node --test src/test/js/session.test.cjs
+        run: node --test src/test/js/session.test.cjs src/test/js/leaderboard.test.cjs src/test/js/login-sessions.test.cjs
 
       - name: Build container image
         run: docker build --tag npoj:${{ github.sha }} .

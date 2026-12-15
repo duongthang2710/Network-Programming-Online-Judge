@@ -191,6 +191,43 @@ h3 { font-size: 1.2rem; }
 .communication-empty, .communication-loading { display: grid; gap: .25rem; padding: 2rem 1rem; border: 1px dashed var(--wire-dark); border-radius: 9px; color: var(--muted); text-align: center; }
 .communication-empty b { color: var(--ink); }
 .version-list { display: grid; gap: .5rem; }
+.leaderboard-page { min-width: 0; }
+.leaderboard-tabs { display: flex; gap: .5rem; border-bottom: 1px solid var(--wire); }
+.leaderboard-tabs a { padding: .8rem 1.1rem; border-bottom: 3px solid transparent; color: var(--muted); font-weight: 700; text-decoration: none; }
+.leaderboard-tabs a[aria-current="page"] { color: var(--signal-blue); border-color: var(--signal-blue); }
+.leaderboard-note { color: var(--muted); font-size: .85rem; line-height: 1.7; }
+.leaderboard-table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--wire); border-radius: 12px; background: #fff; }
+.leaderboard-table { width: 100%; border-collapse: collapse; font-size: .84rem; text-align: left; }
+.leaderboard-table caption { padding: .85rem 1rem; color: var(--muted); text-align: left; font-size: .78rem; }
+.leaderboard-table th, .leaderboard-table td { padding: .9rem 1rem; border-top: 1px solid var(--wire); white-space: nowrap; }
+.leaderboard-table thead th { background: #f3f7ff; font-size: .75rem; color: var(--muted); }
+.leaderboard-table tbody tr:hover { background: #f8faff; }
+.leaderboard-rank, .leaderboard-solved { font-family: var(--utility); font-weight: 800; }
+.leaderboard-solved { color: var(--success); }
+.leaderboard-user { display: grid; gap: .2rem; color: var(--signal-blue); text-decoration: none; }
+.leaderboard-user:hover b { text-decoration: underline; }
+.leaderboard-user small, .leaderboard-student-code, .leaderboard-problem-alias { display: block; margin-top: .2rem; color: var(--muted); font-weight: 400; font-size: .72rem; }
+.leaderboard-pagination { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; padding: 1rem 0; color: var(--muted); font-size: .8rem; }
+.leaderboard-pagination > div { display: flex; gap: .5rem; }
+.leaderboard-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: .75rem; margin: 1.25rem 0; }
+.leaderboard-metrics > div { display: grid; gap: .4rem; padding: 1rem; border: 1px solid var(--wire); border-radius: 10px; background: #fff; }
+.leaderboard-metrics b { color: var(--signal-blue); font-family: var(--utility); font-size: 1.6rem; }
+.leaderboard-metrics span { color: var(--muted); font-size: .8rem; }
+.leaderboard-breakdowns { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; }
+.leaderboard-breakdown { padding: 1rem; border: 1px solid var(--wire); border-radius: 10px; background: #fff; }
+.leaderboard-breakdown h3 { margin-top: 0; }
+.leaderboard-breakdown dl { display: grid; gap: .5rem; font-size: .82rem; }
+.leaderboard-breakdown dl > div { display: flex; justify-content: space-between; gap: 1rem; }
+.leaderboard-breakdown dd { margin: 0; font-weight: 700; }
+.leaderboard-problem { font-family: var(--utility); font-weight: 700; }
+.leaderboard-problem.is-accepted { color: var(--success); }
+.leaderboard-problem.is-wrong { color: var(--danger); }
+.admin-shortcuts { display: flex; flex-wrap: wrap; gap: .65rem; }
+.login-alert { display: inline-block; padding: .3rem .6rem; border: 1px solid #f1d19b; border-radius: 7px; background: #fff6e5; color: #835000; font-size: .78rem; font-weight: 700; }
+.login-multiple-filter { display: flex; align-items: center; gap: .5rem; font-size: .8rem; }
+.login-client-details { max-width: 300px; margin-top: .4rem; color: var(--muted); font-size: .72rem; font-weight: 400; }
+.login-client-details summary { cursor: pointer; }
+.login-client-details p { white-space: normal; overflow-wrap: anywhere; }
 .admin-exam-builder { margin-top: 1rem; border: 1px solid var(--wire); border-radius: 12px; background: #fff; }
 .admin-exam-builder summary { padding: 1rem; cursor: pointer; font-weight: 700; }
 .admin-exam-builder .form-panel { box-shadow: none; border: 0; border-top: 1px solid var(--wire); border-radius: 0; }
