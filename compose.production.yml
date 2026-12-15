@@ -15,6 +15,7 @@ services:
   app:
     environment:
       SESSION_COOKIE_SECURE: "true"
+      WEBSOCKET_PUBLIC_URL: ${WEBSOCKET_PUBLIC_URL:-wss://${PUBLIC_HOST:-localhost}/api/judge/websocket}
       QUESTION_BANK_REQUIRED: "true"
       QUESTION_COVERAGE_REQUIRED: "true"
       NETWORK_MAX_CONNECTIONS: ${NETWORK_MAX_CONNECTIONS:-40}

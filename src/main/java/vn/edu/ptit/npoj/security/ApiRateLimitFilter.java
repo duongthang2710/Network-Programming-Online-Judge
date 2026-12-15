@@ -109,7 +109,7 @@ public class ApiRateLimitFilter extends OncePerRequestFilter {
         if (path.equals("/actuator/health") || path.startsWith("/actuator/health/")) return null;
         if (path.equals("/api/v1/auth/login") || path.equals("/api/v1/auth/register")
                 || path.equals("/api/v1/auth/csrf")) return "auth";
-        if (path.startsWith("/api/rest/")) return "judge";
+        if (path.startsWith("/api/rest/") || path.equals("/api/judge/websocket")) return "judge";
         if (path.startsWith("/api/") || path.startsWith("/actuator/")) return "api";
         return null;
     }

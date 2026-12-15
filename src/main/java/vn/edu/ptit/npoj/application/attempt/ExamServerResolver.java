@@ -7,11 +7,11 @@ import vn.edu.ptit.npoj.config.MixedProtocolProperties;
 import vn.edu.ptit.npoj.config.NetworkProperties;
 import vn.edu.ptit.npoj.config.RemoteProtocolProperties;
 import vn.edu.ptit.npoj.config.RestProtocolProperties;
+import vn.edu.ptit.npoj.config.WebSocketProperties;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 @Service
 public class ExamServerResolver {
-    private static final int PTIT_WSDL_PORT = 2221;
 
     private final ApplicationProperties application;
     private final NetworkProperties network;
@@ -19,6 +19,7 @@ public class ExamServerResolver {
     private final RestProtocolProperties rest;
     private final GrpcProperties grpc;
     private final MixedProtocolProperties mixed;
+    private final WebSocketProperties websocket;
 
     public ExamServerResolver(
             ApplicationProperties application,
@@ -26,7 +27,8 @@ public class ExamServerResolver {
             RemoteProtocolProperties remote,
             RestProtocolProperties rest,
             GrpcProperties grpc,
-            MixedProtocolProperties mixed
+            MixedProtocolProperties mixed,
+            WebSocketProperties websocket
     ) {
         this.application = application;
         this.network = network;
@@ -34,14 +36,20 @@ public class ExamServerResolver {
         this.rest = rest;
         this.grpc = grpc;
         this.mixed = mixed;
+        this.websocket = websocket;
     }
 
     public ExamServerDescriptor resolve(ProtocolType protocol) {
         String local = application.publicHost();
         return switch (protocol) {
-            case WS_DATA -> ws("DataService");
-            case WS_CHARACTER -> ws("CharacterService");
-            case WS_OBJECT -> ws("ObjectService");
+            case WEBSOCKET -> {
+                var uri = java.net.URI.create(websocket.publicUrl());
+                yield descriptor(uri.getHost(), uri.getPort() >= 0 ? uri.getPort()
+                        : "wss".equals(uri.getScheme()) ? 443 : 80, websocket.publicUrl(), false);
+            }
+            case WS_DATA -> localWs(local, "WS/DataService");
+            case WS_CHARACTER -> localWs(local, "WS/CharacterService");
+            case WS_OBJECT -> localWs(local, "WS/ObjectService");
             case SOAP_DATA -> localWs(local, "DataService");
             case SOAP_CHARACTER -> localWs(local, "CharacterService");
             case SOAP_OBJECT -> localWs(local, "ObjectService");
@@ -65,12 +73,6 @@ public class ExamServerResolver {
             case MIXED -> descriptor(local, mixed.tcpPort(),
                     "tcp://" + local + ":" + mixed.tcpPort() + " (UDP " + mixed.udpPort() + ")", false);
         };
-    }
-
-    private ExamServerDescriptor ws(String service) {
-        String host = application.ptitWsdlHost();
-        return descriptor(host, PTIT_WSDL_PORT,
-                "http://" + host + ":" + PTIT_WSDL_PORT + "/" + service + "?wsdl", true);
     }
 
     private ExamServerDescriptor localWs(String host, String service) {

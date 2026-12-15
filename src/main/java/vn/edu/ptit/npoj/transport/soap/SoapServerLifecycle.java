@@ -65,6 +65,16 @@ public class SoapServerLifecycle implements SmartLifecycle {
             server.createContext("/MixedProductService", this::handleMixed);
             server.createContext("/CharacterService", this::handleCharacter);
             server.createContext("/ObjectService", this::handleObject);
+            var ptit = new PtitSoapEndpoint(service, characterService, objectService);
+            server.createContext("/WS/DataService", exchange -> handleService(exchange,
+                    () -> ptit.wsdl("DataService", publicAddress(exchange)),
+                    request -> ptit.invoke("DataService", request)));
+            server.createContext("/WS/CharacterService", exchange -> handleService(exchange,
+                    () -> ptit.wsdl("CharacterService", publicAddress(exchange)),
+                    request -> ptit.invoke("CharacterService", request)));
+            server.createContext("/WS/ObjectService", exchange -> handleService(exchange,
+                    () -> ptit.wsdl("ObjectService", publicAddress(exchange)),
+                    request -> ptit.invoke("ObjectService", request)));
             server.start();
             running.set(true);
         } catch (IOException exception) {
@@ -75,6 +85,15 @@ public class SoapServerLifecycle implements SmartLifecycle {
 
     private void handleCharacter(HttpExchange exchange) throws IOException {
         handleService(exchange, this::characterWsdl, this::invokeCharacter);
+    }
+
+    private String publicAddress(HttpExchange exchange) {
+        // Use the requested authority so a fetched WSDL never advertises the bind address 0.0.0.0.
+        String authority = exchange.getRequestHeaders().getFirst("Host");
+        if (authority == null || !authority.matches("[A-Za-z0-9.\\-\\[\\]:]+")) {
+            throw new IllegalArgumentException("Invalid SOAP host");
+        }
+        return "http://" + authority + exchange.getRequestURI().getPath();
     }
 
     private void handleObject(HttpExchange exchange) throws IOException {
@@ -165,6 +184,8 @@ public class SoapServerLifecycle implements SmartLifecycle {
         String studentCode = text(operation, "studentCode");
         String qCode = text(operation, "qCode");
         return switch (operation.getLocalName()) {
+            case "getDataDouble" -> envelope(response(SERVICE_NS, "getDataDouble",
+                    element("data", Double.toString(service.getDataDouble(studentCode, qCode)))));
             case "getData" -> envelope("<ns:getDataResponse xmlns:ns=\"" + SERVICE_NS + "\">"
                     + service.getData(studentCode, qCode).stream()
                     .map(value -> "<data>" + value + "</data>")
@@ -392,6 +413,8 @@ public class SoapServerLifecycle implements SmartLifecycle {
                   <wsdl:types><xsd:schema targetNamespace="http://soap.npoj.ptit.edu.vn/" elementFormDefault="unqualified">
                     <xsd:element name="getData"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:element name="getDataResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:int" minOccurs="0" maxOccurs="unbounded"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="getDataDouble"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
+                    <xsd:element name="getDataDoubleResponse"><xsd:complexType><xsd:sequence><xsd:element name="data" type="xsd:double"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:element name="submitDataInt"><xsd:complexType><xsd:sequence><xsd:element name="studentCode" type="xsd:string"/><xsd:element name="qCode" type="xsd:string"/><xsd:element name="sum" type="xsd:int"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:element name="submitDataIntResponse"><xsd:complexType><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType></xsd:element>
                     <xsd:complexType name="StatusResponse"><xsd:sequence><xsd:element name="status" type="xsd:string"/></xsd:sequence></xsd:complexType>
@@ -407,10 +430,10 @@ public class SoapServerLifecycle implements SmartLifecycle {
                   <wsdl:service name="DataService"><wsdl:port name="DataServicePort" binding="tns:DataServicePortBinding"><soap:address location="%s"/></wsdl:port></wsdl:service>
                 </wsdl:definitions>
                 """.formatted(
-                wsdlMessages("submitDataString", "submitDataStringArray", "submitDataIntArray"),
-                wsdlOperations("getData", "submitDataInt", "submitDataString",
+                wsdlMessages("getDataDouble", "submitDataString", "submitDataStringArray", "submitDataIntArray"),
+                wsdlOperations("getData", "getDataDouble", "submitDataInt", "submitDataString",
                         "submitDataStringArray", "submitDataIntArray"),
-                wsdlBindings("getData", "submitDataInt", "submitDataString",
+                wsdlBindings("getData", "getDataDouble", "submitDataInt", "submitDataString",
                         "submitDataStringArray", "submitDataIntArray"), address);
     }
 

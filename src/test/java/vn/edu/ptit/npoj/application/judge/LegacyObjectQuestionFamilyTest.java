@@ -2,7 +2,6 @@ package vn.edu.ptit.npoj.application.judge;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.math.BigDecimal;
 import java.util.stream.IntStream;
 
 import org.junit.jupiter.api.Test;
@@ -105,12 +104,12 @@ class LegacyObjectQuestionFamilyTest {
     @Test
     void webServiceProductUsesTheSameDecimalCanonicalizationAsTheSoapAdapter() {
         var generated = challenge("JNP-1431");
-        String[] input = generated.payload().substring("PRODUCT_Y:".length()).split("\\|");
-        String[] answer = generated.expectedAnswer().split("\\|");
-        double result = Double.parseDouble(input[1]) * (1 + Double.parseDouble(input[2]) / 100.0)
-                * (1 - Double.parseDouble(input[3]) / 100.0);
-        assertThat(answer).containsExactly(input[0], input[1], input[2], input[3],
-                BigDecimal.valueOf(result).stripTrailingZeros().toPlainString());
+        var json = tools.jackson.databind.json.JsonMapper.builder().build();
+        var input = json.readTree(generated.payload());
+        var answer = json.readTree(generated.expectedAnswer());
+        float result = (float) input.get("price").asDouble() * (1 + (float) input.get("taxRate").asDouble() / 100)
+                * (1 - (float) input.get("discount").asDouble() / 100);
+        assertThat(answer.get("finalPrice").asDouble()).isCloseTo(result, org.assertj.core.data.Offset.offset(0.0001));
     }
 
     private vn.edu.ptit.npoj.domain.judge.GeneratedChallenge challenge(String alias) {

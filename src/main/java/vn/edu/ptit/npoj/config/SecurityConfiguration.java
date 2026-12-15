@@ -22,6 +22,7 @@ import vn.edu.ptit.npoj.security.ActiveAccountFilter;
 public class SecurityConfiguration {
 
     private static final String[] REST_JUDGE_ENDPOINTS = {
+            "/api/judge/websocket",
             "/api/rest/data", "/api/rest/data/submit",
             "/api/rest/character", "/api/rest/character/submit",
             "/api/rest/object", "/api/rest/object/submit",

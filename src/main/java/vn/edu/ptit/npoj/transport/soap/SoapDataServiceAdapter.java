@@ -56,8 +56,7 @@ public class SoapDataServiceAdapter implements DataService {
 
     @Override
     public String submitDataStringArray(String studentCode, String qCode, List<String> data) {
-        return submit(studentCode, qCode, data.stream()
-                .collect(java.util.stream.Collectors.joining(",", "[", "]")));
+        return submit(studentCode, qCode, SoapPayloadCodec.encodeStrings(data));
     }
 
     @Override

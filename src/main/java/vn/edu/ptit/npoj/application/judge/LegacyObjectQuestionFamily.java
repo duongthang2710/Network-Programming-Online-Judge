@@ -1,6 +1,5 @@
 package vn.edu.ptit.npoj.application.judge;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -39,11 +38,14 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
         List<QuestionHandler> handlers = new ArrayList<>();
         ALIASES.forEach((protocol, aliases) -> aliases.forEach(alias -> handlers.add(
                 new DeclarativeQuestionHandler(alias, protocol, generator(alias),
-                        AnswerComparators.exactText()))));
+                        protocol == ProtocolType.WS_OBJECT ? WsObjectProfiles::compare : AnswerComparators.exactText()))));
         return List.copyOf(handlers);
     }
 
     private static LongFunction<GeneratedChallenge> generator(String alias) {
+        if (ALIASES.get(ProtocolType.WS_OBJECT).contains(alias)) {
+            return seed -> WsObjectProfiles.generate(alias, new SplittableRandom(seed));
+        }
         return seed -> randomChallenge(alias, new SplittableRandom(seed));
     }
 
@@ -64,39 +66,8 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
             case "JNP-1345" -> rmiEvent(random);
             case "JNP-1346" -> rmiOrder(random);
             case "JNP-1347" -> rmiTicket(random);
-            case "JNP-1431" -> wsProduct(random);
-            case "JNP-1432" -> varyIdentity(wsProduct("Employee working days", 7, 0, 0, 5), random);
-            case "JNP-1433" -> varyIdentity(wsCustomers("E01|8|7000", "E01|8|7000"), random);
-            case "JNP-1434" -> varyIdentity(wsCustomers("S01|9|8.5\u001eS02|3|4.0", "S01|9|8.5\u001eS02|3|4"), random);
-            case "JNP-1435" -> varyIdentity(wsCustomers("C01|5|9000\u001eC02|2|1200", "C01|5|9000"), random);
-            case "JNP-1436" -> varyIdentity(wsCustomers("O01|40|1\u001eO02|10|1", "O01|40|1"), random);
-            case "JNP-1437" -> varyIdentity(wsCustomers("S01|9|9.5\u001eS02|7|8.0", "S01|9|9.5"), random);
-            case "JNP-1438" -> varyIdentity(wsCustomers("P01|90|10\u001eP02|60|8", "P01|90|10"), random);
-            case "JNP-1439" -> varyIdentity(wsCustomers("C01|7|6500\u001eC02|3|8000", "C01|7|6500"), random);
-            case "JNP-1440" -> varyIdentity(
-                    wsCustomers("C01|8|190\u001eC02|4|20", "C01|8|190"), random);
             default -> throw new IllegalArgumentException("Unsupported legacy object alias " + alias);
         };
-    }
-
-    private static GeneratedChallenge varyIdentity(
-            GeneratedChallenge challenge, SplittableRandom random
-    ) {
-        String payload = challenge.payload();
-        int firstPipe = payload.indexOf('|');
-        if (firstPipe < 0) return challenge;
-        int colon = payload.indexOf(':');
-        int start = colon >= 0 && colon < firstPipe ? colon + 1 : 0;
-        String original = payload.substring(start, firstPipe);
-        String replacement;
-        if (original.matches("\\d+")) {
-            replacement = Integer.toString(Integer.parseInt(original) + random.nextInt(1, 10_000));
-        } else {
-            replacement = original + "_" + Integer.toString(random.nextInt(1_000, 10_000), 36);
-        }
-        String variedPayload = payload.substring(0, start) + replacement + payload.substring(firstPipe);
-        String variedAnswer = challenge.expectedAnswer().replace(original, replacement);
-        return challenge(variedPayload, variedAnswer);
     }
 
     private static GeneratedChallenge tcpStudent(int id, String code, float gpa, String letter) {
@@ -316,13 +287,6 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
         return challenge("RMI_TICKET:" + common, common + code);
     }
 
-    private static GeneratedChallenge wsProduct(SplittableRandom random) {
-        double price = random.nextLong(1_000, 100_000) / 100.0;
-        double tax = random.nextInt(1, 21), discount = random.nextInt(1, 31);
-        double result = price * (1 + tax / 100.0) * (1 - discount / 100.0);
-        return wsProduct("Product " + random.nextInt(100, 1_000), price, tax, discount, result);
-    }
-
     private static GeneratedChallenge udpEmployee(String id, String name, double salary, String date) {
         String common = id + "|" + PhaseFourValues.encode(name) + "|"
                 + ModernSocketAlgorithms.decimal(salary) + "|";
@@ -345,18 +309,6 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
                 + "|" + ModernSocketAlgorithms.decimal(discount) + "|";
         return challenge(ObjectPayloads.PRICED_PRODUCT + common + "0.00",
                 common + ModernSocketAlgorithms.decimal(result));
-    }
-
-    private static GeneratedChallenge wsProduct(
-            String name, double price, double tax, double discount, double result
-    ) {
-        String common = name + "|" + soapDecimal(price) + "|" + soapDecimal(tax) + "|"
-                + soapDecimal(discount) + "|";
-        return challenge("PRODUCT_Y:" + common + "0", common + soapDecimal(result));
-    }
-
-    private static GeneratedChallenge wsCustomers(String payload, String answer) {
-        return challenge("CUSTOMERS:" + payload, answer);
     }
 
     private static String randomPerson(SplittableRandom random) {
@@ -388,10 +340,6 @@ public class LegacyObjectQuestionFamily implements QuestionHandlerFamily {
 
     private static String capitalize(String value) {
         return Character.toUpperCase(value.charAt(0)) + value.substring(1).toLowerCase(Locale.ROOT);
-    }
-
-    private static String soapDecimal(double value) {
-        return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
     private static List<String> range(int first, int last) {

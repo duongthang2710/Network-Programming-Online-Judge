@@ -97,6 +97,16 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void publishesThreeWebSocketExercisesWithCurrentVersions() {
+        var jdbc = new org.springframework.jdbc.core.JdbcTemplate(new DriverManagerDataSource(
+                POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        assertThat(jdbc.queryForList("SELECT q.alias FROM question q JOIN question_version v "
+                + "ON v.id = q.current_version_id WHERE q.protocol_type = 'WEBSOCKET' AND q.is_public "
+                + "AND v.support_status = 'SUPPORTED' ORDER BY q.alias", String.class))
+                .containsExactly("Q2901", "Q2902", "Q2903");
+    }
+
+    @Test
     void restoresAuthenticatedSessionFromPostgreSqlWithANewRepository() {
         var dataSource = new DriverManagerDataSource(
                 POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());

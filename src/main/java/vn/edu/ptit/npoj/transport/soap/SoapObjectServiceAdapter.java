@@ -22,6 +22,14 @@ public class SoapObjectServiceAdapter implements ObjectService {
 
     public SoapObjectServiceAdapter(NetworkJudge judge) { this.judge = judge; }
 
+    String requestPtit(String studentCode, String qCode) {
+        return judge.begin(studentCode, qCode, ProtocolType.WS_OBJECT).payload();
+    }
+
+    void submitPtit(String studentCode, String qCode, String data) {
+        judge.submitForCredentials(studentCode, qCode, data, ProtocolType.WS_OBJECT);
+    }
+
     @Override public ProductY requestProductY(String studentCode, String qCode) {
         return SoapPayloadCodec.product(judge.beginOneOf(studentCode, qCode, PROTOCOLS).payload());
     }

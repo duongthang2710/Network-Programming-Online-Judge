@@ -4,6 +4,7 @@
     const state = { user: null, csrf: null, catalog: null, system: null, examAccess: {}, filters: { page: 0, size: 20, keyword: "", protocolFamily: "", protocolType: "", level: "" } };
     let authStatus = "checking";
     const catalogProtocols = ["TCP_BYTE_RAW","TCP_DATA","TCP_CHARACTER","TCP_OBJECT","TCP_GZIP","TCP_NIO","UDP_DATA","UDP_STRING","UDP_OBJECT","RMI_BYTE","RMI_DATA","RMI_CHARACTER","RMI_OBJECT","WS_DATA","WS_CHARACTER","WS_OBJECT","SOAP_DATA","SOAP_CHARACTER","SOAP_OBJECT","REST_DATA","REST_CHARACTER","REST_OBJECT","REST_METHOD","REST_HEADER","REST_PATH","GRPC_DATA","GRPC_CHARACTER","GRPC_OBJECT","MIXED"];
+    catalogProtocols.push("WEBSOCKET");
     const catalogFamilies = [...new Set(catalogProtocols.map(protocol => protocol.split("_", 1)[0]))];
     const main = document.querySelector("#app-main");
     const sessionActions = document.querySelector("#session-actions");
@@ -235,7 +236,7 @@
             const q = await api(`/api/v1/questions/${encodeURIComponent(alias)}`);
             const access = await api(`/api/v1/questions/${encodeURIComponent(alias)}/access`, { method: "POST" });
             const accessPanel = access
-                ? `<h3>Thông tin làm bài</h3><p>qCode luyện tập này được giữ nguyên khi bạn thoát hoặc mở lại bài.</p><dl><dt>qCode</dt><dd><code class="attempt-code">${escapeHtml(access.qCode)}</code></dd><dt>Exam Server</dt><dd><strong>${escapeHtml(access.examServer)}</strong></dd></dl><button class="button button-secondary" id="copy-code">Sao chép qCode</button>${access.externalServer ? `<p class="auth-note">WSDL được truy cập trực tiếp từ Exam Server PTIT. Server PTIT chỉ chấp nhận mã sinh viên/qCode do PTIT cấp; qCode local dùng với máy chấm của hệ thống này.</p>` : ""}`
+                ? `<h3>Thông tin làm bài</h3><p>qCode luyện tập này được giữ nguyên khi bạn thoát hoặc mở lại bài.</p><dl><dt>qCode</dt><dd><code class="attempt-code">${escapeHtml(access.qCode)}</code></dd><dt>Exam Server</dt><dd><strong>${escapeHtml(access.examServer)}</strong></dd><dt>Endpoint</dt><dd><code>${escapeHtml(access.endpoint)}</code></dd></dl><button class="button button-secondary" id="copy-code">Sao chép qCode</button>${protocolHelp(q.protocolType, access)}`
                 : "";
             main.innerHTML = `<div class="page-heading"><div><p class="eyebrow">${escapeHtml(q.alias)} · version ${q.version}</p><h1>${escapeHtml(q.title)}</h1></div><a class="button button-quiet" href="#/catalog">← Danh sách bài</a></div><div class="detail-layout"><article class="detail-card"><div class="detail-meta"><span class="protocol-tag">${escapeHtml(q.protocolType)}</span><span class="level-tag" data-level="${escapeHtml(q.level)}">${escapeHtml(q.level)}</span><span class="state-tag">${escapeHtml(q.supportStatus)}</span></div><div class="statement">${sanitizedStatement(q.statementHtml)}</div></article><aside class="side-panel"><section>${accessPanel}</section><section><dl><dt>Giao thức</dt><dd>${escapeHtml(q.protocolType)}</dd><dt>Độ khó</dt><dd>${escapeHtml(q.level)}</dd><dt>Mã bài</dt><dd>${escapeHtml(q.alias)}</dd></dl></section></aside></div><section class="communication-panel" aria-labelledby="communication-title"><header class="communication-header"><h2 id="communication-title"><span aria-hidden="true">☷</span> Lịch sử giao tiếp</h2><button class="communication-refresh" id="refresh-communications" type="button" aria-label="Làm mới lịch sử giao tiếp" title="Làm mới">↻</button></header><div id="question-communications"><div class="communication-loading">Đang đọc lịch sử…</div></div></section>`;
             if (access) {
@@ -271,6 +272,17 @@
         } finally {
             if (refresh) refresh.disabled = false;
         }
+    }
+
+    function protocolHelp(protocol, access) {
+        if (protocol.startsWith("WS_")) {
+            return `<p class="auth-note">Dùng thư viện client PTIT đã tải về, nhưng đặt endpoint gọi dịch vụ về máy chấm này. qCode và kết quả chấm do hệ thống này quản lý.</p><pre><code>((BindingProvider) port).getRequestContext().put(
+    BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+    "${escapeHtml(access.endpoint.replace(/\?wsdl$/, ""))}"
+);</code></pre><p class="auth-note">Bạn cũng có thể tạo lại client từ WSDL ở endpoint trên. Các bài so với ngày hiện tại dùng UTC.</p>`;
+        }
+        if (protocol === "WEBSOCKET") return `<p class="auth-note">Kết nối WebSocket tới endpoint trên. Gửi thông tin studentCode/qCode trong message start, rồi gửi answer bằng message submit trên cùng kết nối. Mỗi lần kết nối nhận input mới; kết quả lưu tại lịch sử bên dưới.</p>`;
+        return "";
     }
 
     async function copyText(value, message) {
@@ -613,7 +625,7 @@
                 const access = state.examAccess[sessionId]?.[item.position];
                 const qCode = access?.qCode || item.qCode;
                 const verdict = item.verdict || (item.attemptId ? "ĐÃ KẾT NỐI" : "CHƯA NỘP");
-                const connection = qCode ? `<aside class="exam-connection"><div><span>qCode</span><code>${escapeHtml(qCode)}</code></div>${access ? `<div><span>Exam Server</span><strong>${escapeHtml(access.examServer)}</strong></div>` : ""}<button class="button button-secondary" type="button" data-copy-qcode="${escapeHtml(qCode)}">Sao chép qCode</button></aside>` : "";
+                const connection = qCode ? `<aside class="exam-connection"><div><span>qCode</span><code>${escapeHtml(qCode)}</code></div>${access ? `<div><span>Exam Server</span><strong>${escapeHtml(access.examServer)}</strong></div><div><span>Endpoint</span><code>${escapeHtml(access.endpoint)}</code></div>${protocolHelp(item.protocolType, access)}` : ""}<button class="button button-secondary" type="button" data-copy-qcode="${escapeHtml(qCode)}">Sao chép qCode</button></aside>` : "";
                 const statement = item.statementHtml
                     ? `<div class="statement exam-statement">${sanitizedStatement(item.statementHtml)}</div>`
                     : `<div class="exam-review-locked"><b>Nội dung đề đang được khóa</b><span>Chính sách của contest không cho phép xem lại đề ở thời điểm này.</span></div>`;

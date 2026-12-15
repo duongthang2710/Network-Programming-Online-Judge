@@ -59,7 +59,12 @@ final class SoapPayloadCodec {
 
     static String encodeStrings(List<String> values) {
         requireCollection(values);
-        return values.stream().map(SoapPayloadCodec::requireScalar)
+        return values.stream().map(value -> {
+                    if (value == null || value.indexOf('\u001e') >= 0) {
+                        throw new IllegalArgumentException("SOAP string array contains an invalid value");
+                    }
+                    return value;
+                })
                 .collect(Collectors.joining(ITEM_SEPARATOR));
     }
 

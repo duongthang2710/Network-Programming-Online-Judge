@@ -17,6 +17,7 @@ public enum ProtocolType {
     WS_DATA,
     WS_CHARACTER,
     WS_OBJECT,
+    WEBSOCKET,
     SOAP_DATA,
     SOAP_CHARACTER,
     SOAP_OBJECT,

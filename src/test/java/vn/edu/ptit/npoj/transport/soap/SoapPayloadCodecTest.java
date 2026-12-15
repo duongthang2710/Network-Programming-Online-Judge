@@ -18,6 +18,8 @@ class SoapPayloadCodecTest {
                 .containsExactly(100, 97, 99);
         assertThat(SoapPayloadCodec.encodeIntegers(List.of(97, 99, 100)))
                 .isEqualTo("[97,99,100]");
+        assertThat(SoapPayloadCodec.encodeStrings(List.of("101|5", "111|7")))
+                .isEqualTo("101|5\u001e111|7");
     }
 
     @Test
@@ -39,7 +41,7 @@ class SoapPayloadCodecTest {
     void rejectsUnknownOrAmbiguousPayloads() {
         assertThatThrownBy(() -> SoapPayloadCodec.product("UNKNOWN:value"))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> SoapPayloadCodec.encodeStrings(List.of("reserved|value")))
+        assertThatThrownBy(() -> SoapPayloadCodec.encodeStrings(List.of("reserved\u001evalue")))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 }

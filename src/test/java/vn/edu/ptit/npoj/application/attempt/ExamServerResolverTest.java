@@ -11,6 +11,7 @@ import vn.edu.ptit.npoj.config.MixedProtocolProperties;
 import vn.edu.ptit.npoj.config.NetworkProperties;
 import vn.edu.ptit.npoj.config.RemoteProtocolProperties;
 import vn.edu.ptit.npoj.config.RestProtocolProperties;
+import vn.edu.ptit.npoj.config.WebSocketProperties;
 import vn.edu.ptit.npoj.domain.question.ProtocolType;
 
 class ExamServerResolverTest {
@@ -23,17 +24,20 @@ class ExamServerResolverTest {
             new RemoteProtocolProperties(false, 1099, 1098, 2221),
             new RestProtocolProperties(false, 2230),
             new GrpcProperties(false, "0.0.0.0", 2240, 65536),
-            new MixedProtocolProperties(2250, 2251)
+            new MixedProtocolProperties(2250, 2251),
+            new WebSocketProperties(true, "wss://judge.local/api/judge/websocket")
     );
 
     @Test
-    void routesWsdlQuestionsDirectlyToPtitExamServer() {
-        var server = resolver.resolve(ProtocolType.WS_DATA);
-
-        assertThat(server.host()).isEqualTo("36.50.135.242");
-        assertThat(server.port()).isEqualTo(2221);
-        assertThat(server.endpoint()).isEqualTo("http://36.50.135.242:2221/DataService?wsdl");
-        assertThat(server.external()).isTrue();
+    void routesAllPtitWsQuestionsToTheLocalCompatibilityEndpoints() {
+        for (var protocol : java.util.List.of(ProtocolType.WS_DATA, ProtocolType.WS_CHARACTER, ProtocolType.WS_OBJECT)) {
+            var server = resolver.resolve(protocol);
+            assertThat(server.host()).isEqualTo("judge.local");
+            assertThat(server.port()).isEqualTo(2221);
+            assertThat(server.endpoint()).startsWith("http://judge.local:2221/WS/").endsWith("?wsdl");
+            assertThat(server.external()).isFalse();
+        }
+        assertThat(resolver.resolve(ProtocolType.WEBSOCKET).endpoint()).isEqualTo("wss://judge.local/api/judge/websocket");
     }
 
     @Test

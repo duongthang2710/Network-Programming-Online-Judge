@@ -168,6 +168,9 @@ h3 { font-size: 1.2rem; }
 .side-panel dl { display: grid; grid-template-columns: auto 1fr; gap: .6rem .8rem; margin: 0; font-size: .84rem; }
 .side-panel dt { color: var(--muted); }
 .side-panel dd { margin: 0; text-align: right; font-family: var(--utility); font-size: .75rem; }
+.side-panel section, .exam-connection { min-width: 0; }
+.side-panel code, .exam-connection code { overflow-wrap: anywhere; }
+.side-panel pre, .exam-connection pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .75rem; }
 .communication-panel { margin-top: 1.5rem; padding: clamp(1rem, 2.5vw, 1.5rem); border: 1px solid var(--wire); border-radius: 16px; background: #fff; box-shadow: 0 10px 30px rgba(23, 34, 59, .06); }
 .communication-header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-bottom: 1rem; }
 .communication-header h2 { display: flex; align-items: center; gap: .65rem; margin: 0; font-family: var(--body); font-size: 1rem; letter-spacing: 0; }

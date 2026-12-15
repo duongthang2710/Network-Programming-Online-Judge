@@ -67,7 +67,51 @@ dọn tự động. Khi nâng cấp từ phiên lưu trong RAM, người dùng c
 Kiểm thử giao diện xử lý phiên bằng `node --test src/test/js/session.test.cjs`;
 CI chạy lệnh này cùng `./mvnw verify` (gồm test lưu/khôi phục session trên PostgreSQL).
 
-Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` hiển thị trực tiếp WSDL PTIT tại Exam Server `36.50.135.242:2221` (có thể đổi bằng `PTIT_WSDL_HOST`). Lưu ý PTIT chỉ chấp nhận mã sinh viên/qCode do chính PTIT cấp; qCode do NPOJ local cấp chỉ được máy chấm local xác thực. Các bài `SOAP_*` vẫn trỏ về SOAP server local.
+Các bài `WS_DATA`, `WS_CHARACTER`, `WS_OBJECT` chấm hoàn toàn trên server NPOJ tại
+`http://<PUBLIC_HOST>:2221/WS/{DataService|CharacterService|ObjectService}?wsdl`.
+Endpoint tương thích namespace `http://soap.server.network.judge.dblab.ptit/`,
+tên port `SoapDataServicePort`/`SoapCharacterServicePort`/`SoapObjectServicePort`,
+trường `return` và phương thức submit kiểu `void` của thư viện PTIT.
+Không có lời gọi từ máy chấm tới PTIT khi sinh dữ liệu hoặc nộp bài.
+`PTIT_WSDL_HOST` chỉ còn để tham khảo nguồn tải thư viện; không quyết định máy chấm.
+Các endpoint `SOAP_*` tại `/DataService`, `/CharacterService`, `/ObjectService` vẫn được giữ.
+
+Nếu đã có thư viện PTIT, khởi tạo service bằng WSDL local (hoặc WSDL đã tải về),
+rồi override địa chỉ trên **port thực sự dùng để gọi**:
+
+```java
+((jakarta.xml.ws.BindingProvider) port).getRequestContext().put(
+    jakarta.xml.ws.BindingProvider.ENDPOINT_ADDRESS_PROPERTY,
+    "http://YOUR_JUDGE_HOST:2221/WS/DataService"
+);
+```
+
+Nếu thư viện cũ dùng `javax.xml.ws`, đổi import BindingProvider tương ứng.
+Các bài WS Object dùng đúng dữ liệu ProductY, Employee, EmployeeY, Student, StudentY,
+Order, OrderY, Project, Customer và CustomerY. Các bài dựa trên ngày hiện tại dùng ngày UTC;
+workingDays tính cả ngày đầu và cuối, loại thứ Bảy/Chủ Nhật; 6 tháng dùng tháng lịch.
+
+### Chấm qua WebSocket
+
+Migration V10 thêm ba bài gốc NPOJ `Q2901` (tổng số), `Q2902` (đảo chuỗi), `Q2903`
+(thành tiền) trong nhóm `WEBSOCKET`. Dữ liệu ngẫu nhiên và kết quả được chấm/lưu qua
+cùng NetworkJudge như các giao thức khác. Không cần cookie đăng nhập cho client bài làm;
+studentCode/qCode vẫn được kiểm tra trong message đầu tiên. Chỉ website xem đề cần đăng nhập.
+
+Endpoint dev: `ws://localhost:8080/api/judge/websocket`; production qua Caddy:
+`wss://<PUBLIC_HOST>/api/judge/websocket` (không cần mở thêm cổng AWS).
+Đặt `WEBSOCKET_PUBLIC_URL=wss://your-domain/api/judge/websocket` trong `.env` nếu cần
+ghi đè endpoint quảng bá; `WEBSOCKET_ENABLED=false` tắt listener.
+
+```json
+{"type":"start","studentCode":"B23DCCN001","qCode":"YOUR_QCODE"}
+```
+
+Server trả `{"type":"challenge","data":...,"timeLimitMs":...}`. Giải bài rồi nộp trên
+**cùng kết nối** bằng `{"type":"submit","answer":...}`. Server trả
+`{"type":"verdict","verdict":"ACCEPTED","status":"AC"}` hoặc verdict lỗi và đóng kết nối.
+Giới hạn thời gian dùng `NETWORK_OPERATION_TIMEOUT` (mặc định 5 giây, gồm handshake/start/submit),
+kích thước message dùng `NETWORK_MAX_INBOUND_BYTES`, số kết nối dùng `NETWORK_MAX_CONNECTIONS`.
 
 Khi khởi động, importer đọc JSON tại `QUESTION_BANK_PATH`, upsert metadata và chỉ tạo version mới nếu checksum nguồn thay đổi. Coverage manifest riêng tư tại `QUESTION_COVERAGE_PATH` chỉ chứa alias, checksum, implementation key và tham số generator; cả hai tệp đều nằm trong volume `question/` bị Git ignore. Đặt `QUESTION_BANK_REQUIRED=true` và `QUESTION_COVERAGE_REQUIRED=true` ở production để fail-fast nếu volume chưa được mount hoặc coverage chưa sẵn sàng.
 
